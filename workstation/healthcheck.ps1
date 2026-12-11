@@ -20,6 +20,9 @@ if (Test-Path $ConfigFile) {
 
 $TARGET = "${DEVICE_IP}:${ADB_PORT}"
 
+# Ensure active ADB transport connection before executing tasks
+adb connect $TARGET | Out-Null
+
 Write-Host ">>> Querying Hardware & Container Telemetry on $TARGET..." -ForegroundColor Cyan
 
 @'
@@ -70,6 +73,9 @@ awk '
   /MemAvailable:/ {a=$2}
   /Buffers:/      {b=$2}
   /^Cached:/      {c=$2}
+  /Shmem:/        {sh=$2}
+  /SReclaimable:/ {sr=$2}
+  /SUnreclaim:/   {su=$2}
   END {
     used = (t - a) / 1024
     avail = a / 1024
@@ -79,10 +85,15 @@ awk '
     pct_avail = (avail / total) * 100
     printf "Total RAM Installed : %5d MB\n", total
     printf "Active Working Set  : %5d MB (%4.1f%% active)\n", used, pct_used
-    printf "Reclaimable Cache   : %5d MB (Kernel Buffers + Cached)\n", cache
+    printf "Reclaimable Cache   : %5d MB (Buffers + PageCache)\n", cache
+    printf "Kernel Slab Cache   : %5d MB Reclaimable | %d MB Unreclaimable\n", sr/1024, su/1024
+    printf "Tmpfs / Shmem Used  : %5d MB\n", sh/1024
     printf "True Available RAM  : %5d MB (%4.1f%% free for workloads)\n", avail, pct_avail
   }
 ' /proc/meminfo
+echo -n "vfs_cache_pressure  : "
+cat /proc/sys/vm/vfs_cache_pressure 2>/dev/null || echo "unknown"
+df -h /data/local/debian/dev/shm 2>/dev/null | awk 'NR==2 {printf "Chroot /dev/shm     : %s / %s (%s used)\n", $3, $2, $5}'
 
 echo ""
 echo "Init Daemon States:"
@@ -115,11 +126,9 @@ echo " 6. ACTIVE LISTENING PORTS & WORKLOADS"
 echo "================================================================="
 netstat -tuln 2>/dev/null | grep LISTEN || ss -tulpn 2>/dev/null | grep LISTEN
 echo ""
-echo "--- Root PM2 Supervised Daemons ---"
-/data/local/bin/chroot-debian.sh "pm2 list" 2>/dev/null || echo "Root PM2 daemon inactive"
+echo "--- Runit Supervised Daemons ---"
+/data/local/bin/chroot-debian.sh "pgrep -x runsvdir >/dev/null && sv status /etc/service/* || echo 'runit supervisor inactive'" 2>/dev/null || echo "runit status unavailable"
 echo ""
-SERVER_USER=$(grep -h -r "NOPASSWD" /data/local/debian/etc/sudoers.d/ 2>/dev/null | head -n 1 | awk '{print $1}')
-[ -z "$SERVER_USER" ] && SERVER_USER="oppo"
-echo "--- User ($SERVER_USER) PM2 Supervised Daemons ---"
-/data/local/bin/chroot-debian.sh "su - $SERVER_USER -c 'pm2 list'" 2>/dev/null || echo "User PM2 daemon inactive"
+echo "--- Tailscale Mesh Status ---"
+/data/local/bin/chroot-debian.sh "tailscale status 2>/dev/null | head -n 6 || echo 'tailscale inactive'" 2>/dev/null || echo "tailscale status unavailable"
 '@ | adb -s $TARGET shell su

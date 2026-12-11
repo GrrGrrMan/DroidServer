@@ -29,7 +29,7 @@
     {
       "label": "Phone: Container Userland Soft-Restart",
       "type": "shell",
-      "command": "@'\nUSER=$(grep -h -r 'NOPASSWD' /data/local/debian/etc/sudoers.d/ 2>/dev/null | head -n 1 | awk '{print $1}')\n[ -z \"$USER\" ] && USER='oppo'\npkill -u \"$USER\"\n/data/local/bin/chroot-debian.sh /usr/sbin/sshd\n'@ | adb shell su",
+      "command": "@'\nUSER=$(grep -h -r 'NOPASSWD' /data/local/debian/etc/sudoers.d/ 2>/dev/null | head -n 1 | awk '{print $1}')\n[ -z \"$USER\" ] && USER='oppo'\npkill -u \"$USER\"\n/data/local/bin/chroot-debian.sh \"/usr/sbin/sshd\"\n/data/local/bin/chroot-debian.sh \"/usr/local/bin/start-runit.sh\"\n/data/local/bin/chroot-debian.sh \"sv restart /etc/service/*\" 2>/dev/null || true\n'@ | adb shell su",
       "presentation": { "reveal": "always", "panel": "shared" }
     },
     {

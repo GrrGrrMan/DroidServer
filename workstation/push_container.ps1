@@ -18,6 +18,10 @@ if (Test-Path $ConfigFile) {
 }
 
 $TARGET = "${DEVICE_IP}:${ADB_PORT}"
+
+# Ensure active ADB transport connection before executing tasks
+adb connect $TARGET | Out-Null
+
 Write-Host ">>> Pushing Container Configuration Files to $TARGET..." -ForegroundColor Cyan
 
 # 1. Stage container directory to /data/local/tmp/container_stage
@@ -54,13 +58,6 @@ if [ -d "$STAGE/home" ]; then
       chown -R 1000:1000 "$CHROOT/home/$uname"
     fi
   done
-fi
-
-# Sync pm2/ (ecosystem process configurations)
-if [ -d "$STAGE/pm2" ]; then
-  mkdir -p "$CHROOT/etc/pm2"
-  cp -rf "$STAGE/pm2/." "$CHROOT/etc/pm2/"
-  chown -R 1000:1000 "$CHROOT/etc/pm2"
 fi
 
 # Clean up temporary stage buffer

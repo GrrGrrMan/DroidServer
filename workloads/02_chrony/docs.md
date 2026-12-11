@@ -1,8 +1,8 @@
 # Chrony NTP Time Synchronization (`02_chrony`)
 
 > **Role:** High-accuracy NTP timekeeping daemon.  
-> **Lifecycle:** Supervised by Root PM2 (`chrony`).  
-> **Log Buffer:** `/dev/shm/chrony.log` (RAM tmpfs).
+> **Lifecycle:** Supervised by `runit` (`/etc/service/chrony`).  
+> **Log Buffer:** `/dev/shm/svlog/chrony/current` (512 KB × 2 cap via `svlogd` in RAM tmpfs).
 
 ---
 

@@ -46,14 +46,9 @@ if [ -n "$GATEWAY" ]; then
   ip rule add from all lookup main pref 30000 2>/dev/null || true
 fi
 
-# 6. Launch container platform daemons
+# 6. Launch container platform daemons (sshd + runit supervision)
 /data/local/bin/chroot-debian.sh "/usr/sbin/sshd"
-/data/local/bin/chroot-debian.sh "pm2 resurrect"
-
-# Dynamically resolve non-root container username from sudoers
-SERVER_USER=$(grep -h -r "NOPASSWD" /data/local/debian/etc/sudoers.d/ 2>/dev/null | head -n 1 | awk '{print $1}')
-[ -z "$SERVER_USER" ] && SERVER_USER="oppo"
-/data/local/bin/chroot-debian.sh "su - $SERVER_USER -c 'pm2 resurrect'"
+/data/local/bin/chroot-debian.sh "/usr/local/bin/start-runit.sh"
 
 # 7. Settle network tunnels
 sleep 15

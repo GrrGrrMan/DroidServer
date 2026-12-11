@@ -2,40 +2,40 @@
 
 > **Scope:** Client-side Docsify single-page documentation engine served via lightweight HTTP server with dynamic workload overlay, real-time search, Prism syntax highlighting, and 1-click code copying.  
 > **Port / Endpoint:** Local `TCP :8080` | Out-of-Band: `https://grrgrrman.github.io/DroidServer/` | Local Health Check: `curl -sI http://127.0.0.1:8080 | head -n 1`  
-> **Lifecycle Supervisor:** PM2 under user `oppo` (UID 1000)
+> **Lifecycle Supervisor:** `runit` (`chpst -u oppo` via `/etc/service/docs`)
 
 ---
 
 ## 1. LIFECYCLE (OPERATIONS)
 
-Supervised via PM2 under the unprivileged `oppo` user. Standard output and error logs stream exclusively to RAM (`/dev/shm`) to eliminate write wear on soldered UFS flash.
+Supervised via `runit` and privilege-dropped to `oppo` (UID 1000) using `chpst`. Standard output and error logs stream through `svlogd -tt` exclusively to RAM (`/dev/shm/svlog/docs/`) with a 1 MB ceiling to eliminate write wear on soldered UFS flash.
 
 ### Start Daemon
 
 **`[Debian:oppo$]`**
 ```bash
-pm2 start /etc/pm2/ecosystem.config.js
+sudo sv up /etc/service/docs
 ```
 
 ### Stop Daemon
 
 **`[Debian:oppo$]`**
 ```bash
-pm2 stop docs
+sudo sv down /etc/service/docs
 ```
 
 ### Restart Daemon
 
 **`[Debian:oppo$]`**
 ```bash
-pm2 restart docs
+sudo sv restart /etc/service/docs
 ```
 
 ### View Live Access & Error Logs (RAM Buffer)
 
 **`[Debian:oppo$]`**
 ```bash
-tail -n 50 -f /dev/shm/docs.log
+tail -n 50 -f /dev/shm/svlog/docs/current
 ```
 
 ---
@@ -47,9 +47,8 @@ tail -n 50 -f /dev/shm/docs.log
 | **Webroot Directory** | `/var/www/docs/` | Public platform docs and dynamic workload runbooks (`apps/`) |
 | **SPA Entrypoint** | `/var/www/docs/index.html` | Docsify v4 core configuration and plugin loader |
 | **Sidebar Hierarchy** | `/var/www/docs/_sidebar.md` | Navigation tree structure (merged platform + app overlay) |
-| **Volatile Access Logs**| `/dev/shm/docs.log` | HTTP request traffic buffered in RAM tmpfs |
-| **Volatile Error Logs** | `/dev/shm/docs.err` | Python server stack traces in RAM tmpfs |
-| **PM2 Process Config** | `/etc/pm2/ecosystem.config.js` | Tracked version-controlled startup definition |
+| **Volatile Logs** | `/dev/shm/svlog/docs/current` | Combined stdout/stderr HTTP logs capped at 512 KB × 2 in RAM tmpfs |
+| **Runit Definition** | `/etc/sv/docs/run` | Tracked workload startup definition (`workloads/05_docs_portal`) |
 
 ---
 
@@ -72,7 +71,7 @@ Once SCP finishes transferring files, open `http://192.168.1.35:8080` in your br
 
 | Symptom | Probable Root Cause | Resolution Protocol |
 | :--- | :--- | :--- |
-| **`Connection refused` on `:8080`** | `docs` crashed or process supervisor died. | 1. Check process table: `/data/local/bin/chroot-debian.sh "su - oppo -c 'pm2 status'"`.<br>2. Inspect RAM errors: `cat /dev/shm/docs.err`.<br>3. Restart process. |
+| **`Connection refused` on `:8080`** | `docs` crashed or `runsvdir` isn't running. | 1. Check service status: `/data/local/bin/chroot-debian.sh "sv status /etc/service/docs"`.<br>2. Inspect RAM logs: `cat /dev/shm/svlog/docs/current`.<br>3. Restart via `sudo sv restart /etc/service/docs`. |
 | **Blank white screen in browser** | A file linked in `_sidebar.md` is 0 bytes or missing. | Ensure all `.md` files have at least a minimal title or status stub. Verify browser console (`F12`) for 404 paths. |
 | **Sidebar navigation missing** | `_sidebar.md` is missing or `loadSidebar: true` disabled. | Verify `_sidebar.md` exists in `/var/www/docs/`. Check `index.html` configuration. |
 | **`SCP: Permission denied` during sync** | `/var/www/docs` ownership reverted to root. | Reset userland ownership: `/data/local/bin/chroot-debian.sh "chown -R oppo:oppo /var/www/docs"`. |

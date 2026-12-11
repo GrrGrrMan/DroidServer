@@ -23,6 +23,9 @@ if (Test-Path $ConfigFile) {
 
 $TARGET_ADB = "${DEVICE_IP}:${ADB_PORT}"
 $WEBROOT = "/var/www/docs"
+
+# Ensure active ADB transport connection before executing tasks
+adb connect $TARGET_ADB | Out-Null
 $STAGE = Join-Path $env:TEMP "droidserver_docs_stage"
 
 Write-Host ">>> Compiling Documentation Overlay at $STAGE..." -ForegroundColor Cyan

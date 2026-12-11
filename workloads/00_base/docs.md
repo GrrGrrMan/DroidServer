@@ -15,7 +15,8 @@
 | **curl** | `curl` | HTTP/HTTPS transfer client for API interaction. |
 | **jq** | `jq` | Lightweight command-line JSON processor. |
 | **ncdu** | `ncdu` | NCurses disk usage analyzer for storage monitoring. |
-
+| **iputils-ping** | `ping` | ICMP probe utility required by `01_net_watchdog`. |
+| **runit** | `runsvdir`, `sv`, `svlogd` | Ultra-lightweight C process supervisor and bounded RAM logger. |
 ---
 
 ## 2. EXTENSION CONTRACT

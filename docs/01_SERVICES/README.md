@@ -23,20 +23,16 @@ Never hardcode service names into master monitoring scripts. Run these commands 
 **`[Workstation:PS>]`**
 ```powershell
 @'
-/data/local/bin/chroot-debian.sh "ps -eo pid,user,comm,%mem,%cpu --sort=-%mem | head -n 15"
+/data/local/bin/chroot-debian.sh "ps -eo pid,user,rss,%mem,%cpu,comm --sort=-rss | head -n 15"
 '@ | adb -s 192.168.1.35:5555 shell su
 ```
 
-### C. Check PM2 Supervised Workloads
+### C. Check `runit` Supervised Workloads
 
 **`[Workstation:PS>]`**
 ```powershell
 @'
-echo "=== Root PM2 Daemons ==="
-/data/local/bin/chroot-debian.sh "pm2 list"
-echo ""
-echo "=== User (oppo) PM2 Daemons ==="
-/data/local/bin/chroot-debian.sh "su - oppo -c 'pm2 list'"
+/data/local/bin/chroot-debian.sh "sv status /etc/service/*"
 '@ | adb -s 192.168.1.35:5555 shell su
 ```
 
@@ -48,8 +44,8 @@ echo "=== User (oppo) PM2 Daemons ==="
 
 Because the Debian userland runs inside an Android-managed Linux mount namespace without systemd as PID 1, all `systemctl` commands will fail. All background daemons and scripts must be supervised via:
 
-* **PM2:** Default process supervisor for Node.js, Python virtualenvs, and background shell scripts.  
-* **Traditional POSIX `/etc/init.d/` Scripts:** Used for system packages with legacy sysvinit wrappers (e.g., Mosquitto).  
+* **`runit` (`runsvdir` + `svlogd`):** Default lightweight C process supervisor for all persistent services (`/etc/sv/` linked into `/etc/runit/runsvdir/oppo/`).  
+* **Traditional POSIX `/etc/init.d/` Scripts:** Fallback for legacy packages when foreground supervision isn't appropriate.  
 * **Standalone Foreground Wrappers:** Launched within persistent terminal multiplexers (`tmux` / `screen`) with direct PID capture.
 
 ### Network Namespace Parity
@@ -63,8 +59,8 @@ The Debian chroot shares the network stack, loopback interface, and local IP (`1
 
 The device uses soldered, non-replaceable UFS 2.1 NAND flash:
 
-* All high-frequency runtime logs are routed to volatile RAM via `/dev/shm/[service_name].log` (tmpfs).  
-* Both Root and User PM2 instances are bounded via `pm2-logrotate` (5 MB per log, 3 rotations retained) to prevent `/dev/shm` tmpfs memory exhaustion.
+* All high-frequency runtime logs stream via `svlogd` directly to volatile RAM in `/dev/shm/svlog/<service_name>/` (tmpfs).  
+* Every `svlogd` logger is bounded via `config` (`s524288`, `n2`: 512 KB per file, 2 retained = **1 MB ceiling** per service) to prevent `/dev/shm` tmpfs memory exhaustion.
 
 ### The Headless Automation & Scraper Boundary
 
@@ -80,11 +76,10 @@ The device uses soldered, non-replaceable UFS 2.1 NAND flash:
 | :--- | :--- | :--- | :--- |
 | **Host ADB Daemon** | TCP `:5555` | Android Host (`adbd`) | Android init (`00_server_init.sh`) |
 | **Debian OpenSSH** | TCP `:22` | Debian Root / `oppo` | `chroot-debian.sh` (`/usr/sbin/sshd`) |
-| **Tailscale Daemon** | WireGuard / Mesh (`100.x.y.z`) | Debian Root | Root PM2 (`tailscaled`) |
-| **Chrony NTP** | UDP `:123` (Client) | Debian Root | Root PM2 (`chrony`) |
-| **Network Watchdog** | Layer 3 Keepalive | Debian Root | Root PM2 (`net-watchdog`) |
-| **Log Guard Daemon** | Memory Guard (5MB cap) | Debian Root | Root PM2 (`log-guard`) |
-| **Documentation Portal** | TCP `:8080` | Debian (`oppo`) | User PM2 (`docs`) |
+| **Tailscale Daemon** | WireGuard / Mesh (`100.x.y.z`) | Debian Root | `runit` (`tailscaled`) |
+| **Chrony NTP** | UDP `:123` (Client) | Debian Root | `runit` (`chrony`) |
+| **Network Watchdog** | Layer 3 Keepalive | Debian Root | `runit` (`net-watchdog`) |
+| **Documentation Portal** | TCP `:8080` | Debian (`oppo` via `chpst`) | `runit` (`docs`) |
 
 ---
 
@@ -94,8 +89,8 @@ To protect system integrity and eliminate documentation drift, application workl
 
 1. **Autonomous Workload Units (`workloads/<name>/`):**  
    Every userland service, background daemon, or tooling suite is deployed as a modular package containing:
-   * `install.sh`: Idempotent installation script using flash-safe helpers from `workloads/_lib/helpers.sh`.
-   * `uninstall.sh`: Clean, reversible teardown script purging packages, PM2 entries, and state.
+   * `install.sh`: Idempotent installation script using flash-safe `runit` and APT helpers from `workloads/_lib/helpers.sh`.
+   * `uninstall.sh`: Clean, reversible teardown script purging packages, `runit` symlinks/loggers, and state.
    * `docs.md`: Dedicated service runbook, port bindings, and health checks.
 2. **Unified Documentation Overlay (`:8080`):**  
    All `docs.md` files from `workloads/` (and private uncommitted modules in `workloads/_local/`) are dynamically compiled into the Documentation Portal at `/var/www/docs/apps/` via `sync_docs.ps1` and served alongside platform runbooks on port `8080`.

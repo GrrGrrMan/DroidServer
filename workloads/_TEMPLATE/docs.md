@@ -1,8 +1,8 @@
 # MODULE_NAME
 
 > **Role:** One-line executive description of module purpose.
-> **Lifecycle:** Supervised by PM2 / System package.
-> **Log Buffer:** `/dev/shm/MODULE_NAME.log` (RAM tmpfs).
+> **Lifecycle:** Supervised by `runit` (`/etc/service/MODULE_NAME`).
+> **Log Buffer:** `/dev/shm/svlog/MODULE_NAME/current` (512 KB × 2 cap via `svlogd` in RAM tmpfs).
 
 ---
 

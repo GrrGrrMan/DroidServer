@@ -5,3 +5,4 @@ curl
 jq
 ncdu
 iputils-ping
+runit

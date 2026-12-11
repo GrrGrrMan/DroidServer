@@ -12,7 +12,7 @@ The platform is constructed as a decoupled four-layer infrastructure foundation.
 ```text
 ┌────────────────────────────────────────────────────────────────────────┐
 │ Layer 3: RUNTIME ENGINES (00_PLATFORM/Runtime_Essentials)              │
-│ - Node.js 24 LTS | Python 3.11.2 (PEP 668) | PM2 Process Supervisor    │
+│ - Node.js 24 LTS | Python 3.11.2 (PEP 668) | runit Process Supervisor  │
 │ - Ephemeral tmpfs caching (/dev/shm, /run, /tmp) protecting UFS 2.1    │
 ├────────────────────────────────────────────────────────────────────────┤
 │ Layer 2: CONTAINER RUNTIME (00_PLATFORM/Chroot_Engine)                 │
@@ -80,4 +80,4 @@ To inspect or modify specific low-level subsystems, navigate to the dedicated ch
 3. **[00_PLATFORM/Chroot_Engine](Chroot_Engine.md)**  
    *Scope:* Master mount namespace script (`chroot-debian.sh`), 9 virtual filesystem bindings, SUID enforcement, OpenSSH setup, and surgical `ctl.stop` memory reclaim.  
 4. **[00_PLATFORM/Runtime_Essentials](Runtime_Essentials.md)**  
-   *Scope:* Pre-compiled Node.js 24 LTS and Python 3.11 runtimes, PEP 668 virtualenv standards, PM2 supervisor configuration, and UFS flash RAM caching.
+   *Scope:* Pre-compiled Node.js 24 LTS and Python 3.11 runtimes, PEP 668 virtualenv standards, `runit` supervisor configuration, and UFS flash RAM caching.

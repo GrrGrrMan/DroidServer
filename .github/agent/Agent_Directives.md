@@ -18,15 +18,15 @@ All modifications to target files, configurations, daemons, and startup scripts 
 
 ### 2. The 4-Tier Command Taxonomy
 For non-file actions, commands must be categorized and recorded according to the following matrix:
-* **Tier 1: Idempotent Workload Provisioning (`workloads/[name]/install.sh`):** Packages (`apt` manifest in `00_base/`), supervisor plugins, daemons, and out-of-repo debs. Must adhere to the canonical contract (`install.sh`, `uninstall.sh`, `docs.md`) and be committed to Git (with uncommitted local experiments housed in `workloads/_local/`).
+* **Tier 1: Idempotent Workload Provisioning (`workloads/[name]/install.sh`):** Packages (`apt` manifest in `00_base/`), supervisor services, daemons, and out-of-repo debs. Must adhere to the canonical contract (`install.sh`, `uninstall.sh`, `docs.md`) and be committed to Git (with uncommitted local experiments housed in `workloads/_local/`).
 * **Tier 2: Hardware Telemetry & Health Probes (`workstation/` & `.vscode/tasks.json`):** Sysfs queries, port checks, and memory state. Parameterized in PowerShell and VS Code tasks.
-* **Tier 3: Runtime Operations (`container/pm2/ecosystem.config.js`):** Process supervision, soft restarts, and log resets.
+* **Tier 3: Runtime Operations (`runit` / `sv` under `/etc/service/`):** Process supervision, soft restarts, and `svlogd` RAM log inspection.
 * **Tier 4: Silicon Disaster Recovery (`docs/00_PLATFORM/` Runbooks):** Hardware tweezers jumps, LK unbricking, and MTK BROM flashing.
 
 ### 3. The Anti-Reinvention Invariant (Standard Linux First)
 Do NOT generate custom, bespoke shell loops or ad-hoc process wrappers for problems that standard Debian 12 packages solve natively. Always prefer:
 * Official Debian 12 `apt` binaries and upstream repositories (NodeSource, Tailscale, Chrony).
-* Production POSIX process managers (**PM2**) over hacky `nohup ... &` background scripts.
+* Native C POSIX process supervision (**`runit` + `svlogd`**) over heavy V8 runtimes (PM2) or hacky `nohup ... &` / bash rotation loops.
 * Standard POSIX utilities over reinvented wheels.
 
 ### 4. No Circuit Assumptions (First Principles Only)
@@ -63,10 +63,11 @@ Debian executes inside a native chroot atop an Android 11 kernel (`4.14.186+`):
 * Non-root users (`oppo`) **MUST** belong to Android kernel group `aid_inet` (GID 3003) to open network sockets.
 * Tailscale **MUST** run with `--tun=userspace-networking` to prevent Android `netd` `SO_MARK` routing collisions.
 
-### 9. Complete Flash Endurance Policy (UFS 2.1 Longevity)
+### 9. Complete Flash Endurance & Slab Hygiene Policy (UFS 2.1 Longevity)
 The device uses soldered, non-replaceable UFS 2.1 NAND flash:
-* All high-frequency package caches (`pip`, `npm`), intermediate bytecode (`.pycache`), volatile daemons logs, sockets, and lockfiles must reside in RAM tmpfs (`/dev/shm`, `/run`, `/tmp`).
-* PM2 logs must be bounded via `pm2-logrotate` (5 MB cap) to avoid exhausting RAM.
+* All high-frequency package caches (`pip`, `npm`), intermediate bytecode (`.pycache`), volatile daemon logs, sockets, and lockfiles must reside in RAM tmpfs (`/dev/shm`, `/run`, `/tmp`).
+* Daemon logs must stream through `svlogd` into `/dev/shm/svlog/<service>/` with bounded retention (`s524288`, `n2` = 1 MB max per service).
+* `vm.vfs_cache_pressure=300` (`/etc/sysctl.d/99-server.conf` + `/usr/local/bin/start-runit.sh`) prevents `proc_inode_cache` / `dentry` hoarding from pinning `selinux_inode_security` slabs in `SUnreclaim`.
 
 ### 10. Hardware-Level Telemetry Independence
 * Android framework queries (like `dumpsys battery`) fail indefinitely once the Java framework is halted.
@@ -80,7 +81,7 @@ When ingesting operator context containing defensive backslash escapes generated
 * Always output standard, unescaped POSIX syntax, valid shell commands, and clean Markdown.
 
 ### 12. The Universal PowerShell Heredoc Mandate (Zero Inline Double-Quotes)
-Even for a 1-line command (e.g., `uptime` or `pm2 save`), **NEVER** generate inline double-quoted ADB commands (`adb shell "su -c '...'"`).
+Even for a 1-line command (e.g., `uptime` or `sv status /etc/service/*`), **NEVER** generate inline double-quoted ADB commands (`adb shell "su -c '...'"`).
 * **The Root Cause:** Windows PowerShell evaluates `(parens)` inside double quotes as subexpressions, expands `$variables`, and corrupts escaped single quotes `\'`, causing Toybox `/system/bin/sh: no closing quote` crashes.
 * **The Absolute Standard:** ALL elevated host or container commands issued from PowerShell MUST be wrapped in literal single-quoted heredoc blocks without exception:
   ```powershell
@@ -95,9 +96,9 @@ The system operates across two disjoint path namespaces:
 * **Container Path Space:** `/...` (visible strictly after entering `/data/local/bin/chroot-debian.sh`).
 * **The Invariant:** Host-level orchestration scripts verifying file existence prior to container invocation MUST inspect host paths (`/data/local/debian/tmp/...`). They must NEVER evaluate container-internal paths (`/tmp/...`) against the Android host filesystem.
 
-### 14. PM2 CLI Parameter Guarding (The Trailing `--` Trap)
-* When launching daemons or scripts via the PM2 CLI, passing a bare `--` without subsequent arguments causes PM2 to switch parsing modes and search for a local `ecosystem.config.js` in the current working directory, aborting process startup if absent.
-* **The Invariant:** Helper functions wrapping PM2 must guard argument appending: only pass `-- "$@"` when arguments exist (`[ $# -gt 0 ]`), otherwise invoke PM2 without `--`.
+### 14. Isolated `runit` Profile Invariant (`runsvchdir oppo`)
+* Debian's `runit` package pre-links `default-syslog` and `ssh` into `/etc/runit/runsvdir/default` (which collides with chroot `sshd` launched by `00_server_init.sh`).
+* **The Invariant:** Always keep `/etc/service` switched to the isolated `oppo` profile (`runsvchdir oppo`), and register services cleanly via `register_runit_service` in `workloads/_lib/helpers.sh` using `[ -L "/etc/service/${name}" ] || ln -s ...` to avoid nested symlinks.
 
 ### 15. Public GitHub Pages vs. Private LAN Air-Gap
 * The `docs/` tree is mirrored out-of-band to a public GitHub Pages deployment (`grrgrrman.github.io/OppoA91/`).
@@ -112,7 +113,7 @@ To prevent syntax mangling and quoting collisions across operating systems, all 
 | Target Tag | Execution Context | Strict Syntax Rules |
 | :--- | :--- | :--- |
 | **`[Workstation:PS>]`** | PowerShell 7+ on Windows PC | Use verbatim string literals (`@' ... '@ | adb shell`). NEVER mix double quotes, parentheses `(key,value)`, or commas in unquoted strings. Do not run inline `mount` (intercepted by PowerShell as `New-PSDrive`). |
-| **`[Workstation:Arch-Fish❯]`** | Fish Shell on Arch Linux (Kitty) | Use `set VAR (command)` instead of `VAR=$(command)`. Pipe stdin using `/usr/bin/ssh` directly to bypass Kitty's interactive `kitten ssh` wrapper. Avoid bash-specific syntax. |
+| **`[Workstation:Arch-Fish❯]`** | Fish shell on Arch Linux (Kitty) | Use `set VAR (command)` instead of `VAR=$(command)`. Pipe stdin using `/usr/bin/ssh` directly to bypass Kitty's interactive `kitten ssh` wrapper. Avoid bash-specific syntax. |
 | **`[Host:Android#]`** | Elevated Android root shell via ADB | Limited to Android ToyBox/Toolbox commands. Do not assume GNU coreutils exist here. User `system` = 1000, `shell` = 2000. |
 | **`[Debian:oppo$]`** | Standard non-root SSH userland | Standard GNU/Linux commands (`ssh oppo@192.168.1.35` or `ssh oppo@oppo-server`). Use `sudo` for administrative actions. |
 | **`[Debian:root#]`** | Elevated container root shell | Administrative container tasks (`ssh root@192.168.1.35` or inside chroot). |
@@ -141,5 +142,5 @@ Before responding to any technical query or proposing a script on this machine, 
 5. **Telemetry Source:** Am I reading directly from kernel sysfs instead of Binder-dependent `dumpsys`?
 6. **Shell Escaping & Delivery:** Am I using literal heredoc piping (`@' ... '@ | adb shell su`) even for 1-line commands? Did I avoid the inline double-quote trap? Is the outer delivery block wrapped in $N+1$ backticks?
 7. **Path Namespace:** Am I confusing host paths (`/data/local/debian/...`) with container paths (`/...`) in host orchestrators?
-8. **Supervisor Guarding:** Does PM2 command invocation avoid trailing `--` traps when arguments are absent?
+8. **Supervisor Isolation:** Does `runit` setup keep `/etc/service` on the `oppo` profile (`runsvchdir oppo`) and cap `svlogd` logs in `/dev/shm/svlog/`?
 9. **Documentation Privacy:** Does this documentation change keep private LAN endpoints (`:8081`) out of the public `docs/` tree?

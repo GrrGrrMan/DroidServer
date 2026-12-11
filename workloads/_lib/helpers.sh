@@ -1,9 +1,8 @@
 #!/bin/bash
-# workloads/_lib/helpers.sh - Flash-Safe Common Provisioning Helpers
+# workloads/_lib/helpers.sh - Flash-Safe Common Provisioning Helpers (runit)
 
 set -e
 
-# Colored logging helpers
 log_info()    { echo -e "\033[0;34m[INFO]\033[0m  $*"; }
 log_success() { echo -e "\033[0;32m[OK]\033[0m    $*"; }
 log_warn()    { echo -e "\033[0;33m[WARN]\033[0m  $*"; }
@@ -118,66 +117,88 @@ uninstall_pkg() {
   fi
 }
 
-# 5. Root PM2 Registration (Routes volatile logs strictly to RAM /dev/shm)
-register_pm2_root() {
-  local name="$1"
-  local script_path="$2"
-  shift 2
-
-  log_info "Registering Root PM2 daemon: $name"
-  pm2 delete "$name" 2>/dev/null || true
-  if [ $# -gt 0 ]; then
-    pm2 start "$script_path" --name "$name" \
-      --output "/dev/shm/${name}.log" \
-      --error "/dev/shm/${name}.err" \
-      -- "$@"
-  else
-    pm2 start "$script_path" --name "$name" \
-      --output "/dev/shm/${name}.log" \
-      --error "/dev/shm/${name}.err"
+# 5. Ensure runit supervisor & isolated 'oppo' runsvdir profile are active
+ensure_runit_active() {
+  if ! command -v runsvdir >/dev/null 2>&1; then
+    log_info "Installing runit..."
+    apt-get update
+    apt-get install -y --no-install-recommends runit
+    apt-get clean
+    rm -rf /var/lib/apt/lists/*
   fi
-  pm2 save
-  log_success "PM2 root daemon $name registered and state saved."
-}
 
-# 6. Root PM2 Teardown Helper
-unregister_pm2_root() {
-  local name="$1"
-  log_info "Unregistering Root PM2 daemon: $name"
-  pm2 delete "$name" 2>/dev/null || true
-  pm2 save
-  rm -f "/dev/shm/${name}.log" "/dev/shm/${name}.err"
-  log_success "PM2 root daemon $name removed."
-}
-
-# 7. User PM2 Registration Helper (Runs under non-root server user)
-register_pm2_user() {
-  local name="$1"
-  local script_path="$2"
-  shift 2
-
-  local user
-  user=$(get_server_user)
-  log_info "Registering User ($user) PM2 daemon: $name"
-
-  su - "$user" -c "pm2 delete '$name' 2>/dev/null || true"
-  if [ $# -gt 0 ]; then
-    su - "$user" -c "pm2 start '$script_path' --name '$name' --output '/dev/shm/${name}.log' --error '/dev/shm/${name}.err' -- $*"
-  else
-    su - "$user" -c "pm2 start '$script_path' --name '$name' --output '/dev/shm/${name}.log' --error '/dev/shm/${name}.err'"
+  mkdir -p /etc/runit/runsvdir/oppo
+  if [ "$(readlink -f /etc/runit/runsvdir/current 2>/dev/null)" != "/etc/runit/runsvdir/oppo" ]; then
+    runsvchdir oppo
   fi
-  su - "$user" -c "pm2 save"
-  log_success "PM2 user daemon $name registered and state saved."
+
+  if ! pgrep -x runsvdir >/dev/null 2>&1; then
+    setsid /usr/bin/runsvdir -P /etc/service >/dev/null 2>&1 < /dev/null &
+    sleep 1
+  fi
 }
 
-# 8. User PM2 Teardown Helper
-unregister_pm2_user() {
+# 6. Runit Service Registration (Native C supervision + 512KBx2 svlogd RAM cap)
+# Usage: register_runit_service <name> <user> <exec_cmd> [workdir] [svlogd_flags]
+register_runit_service() {
   local name="$1"
-  local user
-  user=$(get_server_user)
-  log_info "Unregistering User ($user) PM2 daemon: $name"
-  su - "$user" -c "pm2 delete '$name' 2>/dev/null || true"
-  su - "$user" -c "pm2 save"
-  rm -f "/dev/shm/${name}.log" "/dev/shm/${name}.err"
-  log_success "PM2 user daemon $name removed."
+  local run_user="$2"
+  local exec_cmd="$3"
+  local workdir="${4:-}"
+  local log_flags="${5:-}"
+
+  ensure_runit_active
+
+  local sv_dir="/etc/sv/${name}"
+  local was_linked=0
+  [ -L "/etc/service/${name}" ] && was_linked=1
+
+  log_info "Registering runit service: ${name} (user=${run_user})"
+  mkdir -p "${sv_dir}/log"
+
+  {
+    echo "#!/bin/sh"
+    [ -n "$workdir" ] && echo "cd '${workdir}' || exit 1"
+    if [ "$run_user" != "root" ]; then
+      echo "exec chpst -u '${run_user}' ${exec_cmd} 2>&1"
+    else
+      echo "exec ${exec_cmd} 2>&1"
+    fi
+  } > "${sv_dir}/run"
+
+  {
+    echo "#!/bin/sh"
+    echo "mkdir -p '/dev/shm/svlog/${name}'"
+    echo "printf 's524288\nn2\n' > '/dev/shm/svlog/${name}/config'"
+    if [ "$run_user" != "root" ]; then
+      echo "chown '${run_user}:${run_user}' '/dev/shm/svlog/${name}' '/dev/shm/svlog/${name}/config'"
+      echo "exec chpst -u '${run_user}' svlogd ${log_flags} '/dev/shm/svlog/${name}'"
+    else
+      echo "exec svlogd ${log_flags} '/dev/shm/svlog/${name}'"
+    fi
+  } > "${sv_dir}/log/run"
+
+  chmod 755 "${sv_dir}/run" "${sv_dir}/log/run"
+
+  if [ "$was_linked" -eq 0 ]; then
+    ln -s "${sv_dir}" "/etc/service/${name}"
+    sleep 6
+  else
+    sv restart "/etc/service/${name}" >/dev/null 2>&1 || true
+  fi
+
+  sv status "/etc/service/${name}" || true
+  log_success "runit service ${name} registered and running."
+}
+
+# 7. Runit Service Teardown Helper
+unregister_runit_service() {
+  local name="$1"
+  log_info "Unregistering runit service: ${name}"
+  if [ -L "/etc/service/${name}" ]; then
+    sv down "/etc/service/${name}" 2>/dev/null || true
+    rm -f "/etc/service/${name}"
+  fi
+  rm -rf "/etc/sv/${name}" "/dev/shm/svlog/${name}"
+  log_success "runit service ${name} removed."
 }

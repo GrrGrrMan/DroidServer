@@ -4,6 +4,7 @@ CHROOT_DIR="/data/local/debian"
 # 0. Sync hostname, enforce SUID, and disable flash atime overhead on /data
 HOST_NAME=$(cat "$CHROOT_DIR/etc/hostname" 2>/dev/null || echo "oppo")
 setprop net.hostname "$HOST_NAME"
+hostname "$HOST_NAME" 2>/dev/null || true
 mount -o remount,suid,noatime /data
 
 # 1. Mount virtual kernel filesystems using /proc/mounts checks (prevents duplicate stacking)

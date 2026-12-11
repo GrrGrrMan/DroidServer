@@ -17,4 +17,4 @@ mkdir -p /usr/local/bin
 cp "$DIR/bin/network-watchdog.sh" /usr/local/bin/network-watchdog.sh
 chmod 755 /usr/local/bin/network-watchdog.sh
 
-register_pm2_root "net-watchdog" "/usr/local/bin/network-watchdog.sh"
+register_runit_service "net-watchdog" "root" "/usr/local/bin/network-watchdog.sh"

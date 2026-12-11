@@ -8,34 +8,34 @@
 
 ## 1. LIFECYCLE (OPERATIONS)
 
-All lifecycle operations are supervised by PM2 running under `root` inside the Debian container.
+All lifecycle operations are supervised by `runit` (`/etc/service/tailscaled`) inside the Debian container (`workloads/06_tailscale`).
 
 ### Start Daemon
 
 **`[Debian:oppo$]`**
 ```bash
-sudo pm2 start tailscaled
+sudo sv up /etc/service/tailscaled
 ```
 
 ### Stop Daemon
 
 **`[Debian:oppo$]`**
 ```bash
-sudo pm2 stop tailscaled
+sudo sv down /etc/service/tailscaled
 ```
 
 ### Restart Daemon
 
 **`[Debian:oppo$]`**
 ```bash
-sudo pm2 restart tailscaled
+sudo sv restart /etc/service/tailscaled
 ```
 
 ### View Live Handshake / Debug Logs (RAM Buffer)
 
 **`[Debian:oppo$]`**
 ```bash
-tail -n 50 -f /dev/shm/tailscaled.err
+tail -n 50 -f /dev/shm/svlog/tailscaled/current
 ```
 
 ---
@@ -48,21 +48,19 @@ tail -n 50 -f /dev/shm/tailscaled.err
 | **CLI Binary** | `/usr/bin/tailscale` | Command-line management tool |
 | **Runtime Socket** | `/run/tailscale/tailscaled.sock` | Local UNIX domain control socket |
 | **Persistent State** | `/var/lib/tailscale/tailscaled.state` | Node credentials and machine key on UFS |
-| **Volatile Logs** | `/dev/shm/tailscaled.log`, `.err` | In-memory stderr/stdout handshake logs |
-| **PM2 Process Config** | `/root/.pm2/dump.pm2` | Saved process state for auto-resurrection |
+| **Volatile Logs** | `/dev/shm/svlog/tailscaled/current` | In-memory stderr/stdout logs capped at 512 KB × 2 via `svlogd` |
+| **Runit Definition** | `/etc/sv/tailscaled/run` | Service script managed by `workloads/06_tailscale` |
 
 ### Mandatory Runtime Invariant
 
 Tailscale **MUST** be launched with `--tun=userspace-networking`. Attempting to use default kernel TUN devices will trigger Android kernel `fwmark` (`SO_MARK`) collisions with Android's `netd` routing tables, resulting in immediate `connect: network is unreachable` errors.
 
-### PM2 Launch Definition
+### Runit Service Definition (`/etc/sv/tailscaled/run`)
 
 **`[Debian:oppo$]`**
-```bash
-sudo pm2 start /usr/sbin/tailscaled --name tailscaled \
-  --output /dev/shm/tailscaled.log \
-  --error /dev/shm/tailscaled.err \
-  -- --tun=userspace-networking --state=/var/lib/tailscale/tailscaled.state --socket=/run/tailscale/tailscaled.sock
+```sh
+#!/bin/sh
+exec /usr/sbin/tailscaled --tun=userspace-networking --state=/var/lib/tailscale/tailscaled.state --socket=/run/tailscale/tailscaled.sock 2>&1
 ```
 
 ---
@@ -98,27 +96,27 @@ sudo tailscale serve --bg 20128
 
 | Symptom | Probable Root Cause | Resolution Protocol |
 | :--- | :--- | :--- |
-| **Dialing control plane returns `connect: network is unreachable`** | `tailscaled` was started without `--tun=userspace-networking`. Tailscale's default `SO_MARK` (bits 16–23) collides with Android 11's `netd` policy routing tables (`ip rule`), dropping egress packets. | Stop the process, verify the `--tun=userspace-networking` flag is present in PM2 arguments, and restart. |
-| **`failed to connect to local tailscaled; it doesn't appear to be running`** | The daemon crashed or socket `/run/tailscale/tailscaled.sock` is missing. | Inspect PM2 status via `sudo pm2 status` and check `/dev/shm/tailscaled.err`. Ensure directory `/run/tailscale` exists. |
-| **Machine shows "Offline" in Tailscale Admin Console after soft-restart** | PM2 root state was not restored after userland cycle. | Run `sudo pm2 resurrect` or ensure container autostart script executes root PM2 resurrection. |
+| **Dialing control plane returns `connect: network is unreachable`** | `tailscaled` was started without `--tun=userspace-networking`. Tailscale's default `SO_MARK` (bits 16–23) collides with Android 11's `netd` policy routing tables (`ip rule`), dropping egress packets. | Inspect `/etc/sv/tailscaled/run` for `--tun=userspace-networking`, redeploy `06_tailscale`, and restart. |
+| **`failed to connect to local tailscaled; it doesn't appear to be running`** | The daemon crashed or socket `/run/tailscale/tailscaled.sock` is missing. | Inspect `sudo sv status /etc/service/tailscaled` and `tail -n 50 /dev/shm/svlog/tailscaled/current`. Ensure `/run/tailscale` exists. |
+| **Machine shows "Offline" in Tailscale Admin Console after soft-restart** | `runsvdir` is not active after userland cycle. | Run `sudo /usr/local/bin/start-runit.sh` and verify `sudo sv status /etc/service/tailscaled`. |
 
 ---
 
 ## 5. PURGE & CLEANUP
 
-To completely remove Tailscale and purge its persistent machine keys:
+To completely remove Tailscale and purge its persistent machine keys (or run `deploy_workload.ps1 -Module 06_tailscale -Action uninstall`):
 
 **`[Debian:oppo$]`**
 ```bash
-# 1. Stop and remove from PM2
-sudo pm2 delete tailscaled && sudo pm2 save
+# 1. Stop and unregister runit service
+sudo sv down /etc/service/tailscaled 2>/dev/null || true
+sudo rm -rf /etc/service/tailscaled /etc/sv/tailscaled /dev/shm/svlog/tailscaled
 
 # 2. Purge Debian package
 sudo apt-get purge -y tailscale && sudo apt-get autoremove -y
 
-# 3. Clean filesystems (keys, sockets, and RAM logs)
+# 3. Clean filesystems (keys, sockets, and APT keyring)
 sudo rm -rf /var/lib/tailscale /run/tailscale
-sudo rm -f /dev/shm/tailscaled.log /dev/shm/tailscaled.err
 sudo rm -f /etc/apt/sources.list.d/tailscale.list
 sudo rm -f /usr/share/keyrings/tailscale-archive-keyring.gpg
 ```

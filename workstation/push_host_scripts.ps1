@@ -17,6 +17,9 @@ if (Test-Path $ConfigFile) {
 
 $TARGET = "${DEVICE_IP}:${ADB_PORT}"
 
+# Ensure active ADB transport connection before executing tasks
+adb connect $TARGET | Out-Null
+
 Write-Host ">>> Pushing Hardened Host Platform Scripts to $TARGET..." -ForegroundColor Cyan
 
 # 1. Push scripts to staging

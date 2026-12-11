@@ -18,8 +18,10 @@ IS_DOWN=0
 while true; do
   sleep 45
 
-  # 1. Guard against missing ping binary
-  if ! command -v ping >/dev/null 2>&1; then
+  ping -c 1 -W 2 "$GW" >/dev/null 2>&1
+  rc=$?
+
+  if [ "$rc" -eq 127 ]; then
     if [ "$IS_DOWN" -eq 0 ]; then
       echo "[$(date '+%Y-%m-%d %H:%M:%S')] [CRIT] 'ping' binary missing. Watchdog paused."
       IS_DOWN=1
@@ -28,21 +30,17 @@ while true; do
     continue
   fi
 
-  CURRENT_GW=$(get_active_gateway)
-  [ -n "$CURRENT_GW" ] && GW="$CURRENT_GW"
-
-  # 2. Probe Gateway
-  if ! ping -c 1 -W 2 "$GW" >/dev/null 2>&1; then
+  if [ "$rc" -ne 0 ]; then
     sleep 3
-    # Secondary confirmation check to ignore transient jitter
+    CURRENT_GW=$(get_active_gateway)
+    [ -n "$CURRENT_GW" ] && GW="$CURRENT_GW"
+
     if ! ping -c 1 -W 2 "$GW" >/dev/null 2>&1; then
-      # Only log if this is a fresh failure transition
       if [ "$IS_DOWN" -eq 0 ]; then
         echo "[$(date '+%Y-%m-%d %H:%M:%S')] Gateway $GW unreachable. Re-asserting Layer 3 route in table main..."
         IS_DOWN=1
       fi
 
-      # Re-assert network stack
       ip link set "$IFACE" up 2>/dev/null
       ip route replace default via "$GW" dev "$IFACE" table main 2>/dev/null || true
       ip rule add from all lookup main pref 30000 2>/dev/null || true
@@ -51,12 +49,10 @@ while true; do
         echo "[$(date '+%Y-%m-%d %H:%M:%S')] Gateway connectivity successfully restored."
         IS_DOWN=0
       fi
+    else
+      [ "$IS_DOWN" -eq 1 ] && echo "[$(date '+%Y-%m-%d %H:%M:%S')] Gateway connectivity recovered." && IS_DOWN=0
     fi
   else
-    # Link is healthy; recover state if we were previously down
-    if [ "$IS_DOWN" -eq 1 ]; then
-      echo "[$(date '+%Y-%m-%d %H:%M:%S')] Gateway connectivity recovered."
-      IS_DOWN=0
-    fi
+    [ "$IS_DOWN" -eq 1 ] && echo "[$(date '+%Y-%m-%d %H:%M:%S')] Gateway connectivity recovered." && IS_DOWN=0
   fi
 done

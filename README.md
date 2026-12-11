@@ -5,7 +5,7 @@
 [![Architecture](https://img.shields.io/badge/Arch-AArch64-0091BD?style=flat-square&logo=arm&logoColor=white)](https://arm.com)
 [![Virtualization](https://img.shields.io/badge/Overhead-0%25_(Native_Chroot)-brightgreen?style=flat-square)]()
 [![Flash Protection](https://img.shields.io/badge/Storage-RAM_tmpfs_Protected-orange?style=flat-square)]()
-[![Process Supervisor](https://img.shields.io/badge/Supervisor-PM2-2B037A?style=flat-square&logo=pm2&logoColor=white)](https://pm2.keymetrics.io/)
+[![Process Supervisor](https://img.shields.io/badge/Supervisor-runit-2B037A?style=flat-square&logo=linux&logoColor=white)](http://smarden.org/runit/)
 [![Mesh Network](https://img.shields.io/badge/Overlay-Tailscale-000000?style=flat-square&logo=tailscale&logoColor=white)](https://tailscale.com)
 
 > Transform recycled, display-shattered, or retired Android smartphones into high-efficiency, 24/7 headless ARM64 Linux servers running native Debian 12 (Bookworm) with **0% virtualization loss** and **zero flash wear**.
@@ -42,7 +42,7 @@
 * **[Power & Thermals](docs/00_PLATFORM/Hardware_Power.md):** Software battery limiting vs. physical dummy battery regulation.
 * **[Oppo A91 Hardware Case Study](docs/hardware/oppo_a91.md):** Complete hardware conversion runbook (XL4015 calibration, BMS tweezer jump, MTK BROM unbricking).
 * **[Chroot Engine](docs/00_PLATFORM/Chroot_Engine.md):** Mount namespace management, SUID flags, and OpenSSH configuration.
-* **[Service Catalog](docs/01_SERVICES/README.md):** PM2-supervised daemons (Tailscale, Chrony NTP, Network Watchdog, Docsify).
+* **[Service Catalog](docs/01_SERVICES/README.md):** `runit`-supervised daemons (Tailscale, Chrony NTP, Network Watchdog, Docsify).
 
 ---
 

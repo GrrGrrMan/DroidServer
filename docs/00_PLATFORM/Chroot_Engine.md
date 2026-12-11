@@ -148,7 +148,7 @@ The device uses soldered, non-replaceable UFS 2.1 NAND flash. All volatile runti
 1. **`/dev/shm` (512 MB tmpfs):** Application logs, `.cache/pip`, and `.npm`.
 2. **`/run` (tmpfs):** OpenSSH runtime state and UNIX sockets (`/run/tailscale/tailscaled.sock`).
 3. **`/tmp` (256 MB tmpfs):** Build artifacts, apt staging buffers, and ephemeral lockfiles.
-4. **Log Rotation Bounds:** Supervised via `log-guard` (`workloads/03_log_guard`), a lightweight 3 MB POSIX daemon capping logs at 5 MB with 2 retained backups.
+4. **Log Rotation Bounds:** Handled natively in C by `runit`'s `svlogd` into `/dev/shm/svlog/<service>/`, hard-capped at **512 KB × 2 files (1 MB max)** per service with zero polling overhead.
 
 ---
 
@@ -157,7 +157,7 @@ The device uses soldered, non-replaceable UFS 2.1 NAND flash. All volatile runti
 Managed by the unified platform init script `/data/adb/service.d/00_server_init.sh` on cold boot:
 1. Waits for valid IPv4 network lease on `wlan0`.
 2. Locks the default gateway in routing table `main`.
-3. Brings up Debian, starts OpenSSH, and resurrects Root PM2 (Tailscale, Chrony, Net-Watchdog) and User PM2 (Docsify).
+3. Brings up Debian, starts OpenSSH, sets `vm.vfs_cache_pressure=300`, and launches `runsvdir` via `/usr/local/bin/start-runit.sh` (Tailscale, Chrony, Net-Watchdog, Docsify).
 4. Reclaims ~3.5 GB of RAM using surgical `ctl.stop` triggers on Zygote and SurfaceFlinger, preserving the native Linux `netd` daemon.
 
 ---
@@ -168,7 +168,7 @@ Managed by the unified platform init script `/data/adb/service.d/00_server_init.
 | :--- | :--- | :--- |
 | **Active mount count exceeds 9 (mount leak)** | Legacy `mountpoint -q` checks failed to detect bind mounts on the same filesystem. | Verify `chroot-debian.sh` uses `grep -qs " ... " /proc/mounts`. Peel duplicates with `umount -l /data/local/debian/mnt/*`. |
 | **`special device /data/local/bin does not exist` when mounting from SSH** | Running `mount -o bind` from inside Debian. The container cannot see outside its jail; the host must push the bind-mount. | Define bind mounts exclusively within `/data/local/bin/chroot-debian.sh` on the Android host. |
-| **PM2 services do not auto-start after cold boot** | Missing quotes or improper argument passing in `00_server_init.sh`. | Verify `00_server_init.sh` invokes `/data/local/bin/chroot-debian.sh "su - oppo -c 'pm2 resurrect'"`. |
+| **Supervised services do not auto-start after cold boot** | `runsvdir` failed to launch or default `/etc/service` profile symlinked conflicting services. | Verify `00_server_init.sh` invokes `/data/local/bin/chroot-debian.sh "/usr/local/bin/start-runit.sh"` and `readlink -f /etc/service` points to `/etc/runit/runsvdir/oppo`. |
 | **`sudo: effective uid is not 0, nosuid error`** | The `/data` partition was remounted without the `suid` flag. | Run `mount -o remount,suid /data` on the Android host. |
 | **`Connection refused` on SSH (:22) after cold boot** | OpenSSH privsep directory `/run/sshd` on fresh tmpfs was group/world-writable (rejected by sshd). | Ensure `chroot-debian.sh` enforces `chmod 0755 "$CHROOT_DIR/run/sshd"`. Reset via `chmod 0755 /data/local/debian/run/sshd && /data/local/bin/chroot-debian.sh /usr/sbin/sshd`. |
-| **Gradual RAM creep (~10 MB every 2 weeks) on long uptime** | Log rotation accumulation in RAM tmpfs (`/dev/shm`), unreferenced files in `/tmp`, or `SUnreclaim` kernel slab from rapid process forks. | 1. Check `grep Shmem /proc/meminfo` and `du -ah /dev/shm /tmp`.<br>2. Purge stale `.1` / `.2` archives and dead `/tmp` build trees.<br>3. Verify background daemons aren't loop-failing due to missing binaries (e.g. `iputils-ping`). |
+| **Gradual RAM creep (~10 MB every 2 weeks) on long uptime** | `proc_inode_cache` / `dentry` buildup pinning `selinux_inode_security` in `SUnreclaim`, `/dev/shm` log growth, or `cred_jar` fragmentation from shell fork loops. | 1. Inspect `grep -E 'Shmem\|Slab\|SUnreclaim' /proc/meminfo` and `/proc/slabinfo`.<br>2. Ensure `vm.vfs_cache_pressure=300` (`/etc/sysctl.d/99-server.conf`).<br>3. Evict cached inodes via `echo 2 > /proc/sys/vm/drop_caches` and check `/dev/shm/svlog/`. |

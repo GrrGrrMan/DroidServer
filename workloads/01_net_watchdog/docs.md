@@ -1,15 +1,15 @@
 # Self-Healing Network Watchdog (`01_net_watchdog`)
 
 > **Role:** Continuous Layer 3 keepalive and routing table recovery daemon.  
-> **Lifecycle:** Supervised by Root PM2 (`net-watchdog`).  
-> **Log Buffer:** `/dev/shm/net-watchdog.log` (RAM tmpfs).
+> **Lifecycle:** Supervised by `runit` (`/etc/service/net-watchdog`).  
+> **Log Buffer:** `/dev/shm/svlog/net-watchdog/current` (512 KB × 2 cap via `svlogd` in RAM tmpfs).
 
 ---
 
 ## 1. OPERATIONAL SPECIFICATION
 
 * **Monitored Interface:** `wlan0`
-* **Gateway Target:** Dynamically resolved from Android routing tables (`ip route show table all`) and DHCP properties (`getprop dhcp.wlan0.gateway`), polled via ICMP every 45 seconds.
+* **Gateway Target:** Discovered at startup from Android routing tables (`ip route show table all`) and DHCP properties (`getprop dhcp.wlan0.gateway`), then **cached in memory** (re-queried only if `ping` fails—cutting healthy-loop forks from 9 to 2 every 45 seconds).
 * **Dependencies:** `iputils-ping` (Mandatory; missing binary trips false-positive exit code 127).
 * **Logging Architecture:** **Edge-Triggered (State-Aware)**. Logs strictly on transition states (`OK -> DOWN` and `DOWN -> OK`) to prevent memory/log saturation in RAM `tmpfs` during persistent router outages.
 * **Failure Actions (Self-Healing):**

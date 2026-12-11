@@ -12,8 +12,8 @@
 | **Target Machine** | Oppo A91 (`CPH2021`) \| MediaTek Helio P70 (`MT6771V`) \| 8GB LPDDR4X \| 128GB UFS 2.1 |
 | **Host OS** | ColorOS 11 (Android 11) \| Magisk Root v30.7 \| Linux Kernel `4.14.186+` |
 | **Container Runtime** | Debian 12 (Bookworm) ARM64 Native Chroot (9 Canonical Mounts) |
-| **Installed Runtimes** | Python 3.11.2 (PEP 668 / venv) \| Node.js 24 LTS (`v24.x` / `npm 11.x`) \| PM2 Daemon Supervisor |
-| **Resilience Daemons** | Self-healing L3 Network Watchdog \| Chrony NTP Timesync \| POSIX Log Guard |
+| **Installed Runtimes** | Python 3.11.2 (PEP 668 / venv) \| Node.js 24 LTS (`v24.x` / `npm 11.x`) \| `runit` (`runsvdir` / `svlogd`) |
+| **Resilience Daemons** | Self-healing L3 Network Watchdog \| Chrony NTP Timesync \| `svlogd` Bounded RAM Logging |
 | **Mesh Remote Access** | Tailscale WireGuard Overlay (`100.x.y.z`) \| Tailscale SSH (`oppo@oppo-server`) |
 | **Flash Endurance** | Ephemeral caches, runtime sockets, and compile scratchpads on tmpfs (`/dev/shm`, `/run`, `/tmp`) |
 | **Physical State** | Headless (Display Dead) \| DC Regulated Dummy Battery (3.93V - 4.00V DC) |
@@ -34,7 +34,7 @@ DroidServer/
 │   ├── Hardware_Power      <── 4.00V calibration, BMS sleep-jump, PMIC latching, grounding
 │   ├── Host_Recovery       <── Magisk service.d, wireless ADB (5555), MTKClient raw restore
 │   ├── Chroot_Engine       <── Mount namespace script, suid userdata, OpenSSH, surgical ctl.stop
-│   └── Runtime_Essentials  <── Node 24 LTS, Python 3.11, PM2 supervisor, UFS tmpfs caching
+│   └── Runtime_Essentials  <── Node 24 LTS, Python 3.11, runit supervisor, UFS tmpfs caching
 │
 ├── 01_SERVICES             <── WORKLOAD CONTRACTS & CORE INFRASTRUCTURE
 │   ├── _TEMPLATE           <── Master contract: blueprint for modular workloads

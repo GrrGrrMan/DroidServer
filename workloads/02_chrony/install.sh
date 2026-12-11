@@ -16,4 +16,4 @@ fi
 mkdir -p /etc/chrony /var/lib/chrony
 cp "$DIR/etc/chrony.conf" /etc/chrony/chrony.conf
 
-register_pm2_root "chrony" "/usr/sbin/chronyd" -d
+register_runit_service "chrony" "root" "/usr/sbin/chronyd -d"
