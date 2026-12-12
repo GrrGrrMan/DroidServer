@@ -60,6 +60,10 @@ if [ -d "$STAGE/home" ]; then
   done
 fi
 
+# Apply sysctl drop-ins and safely validate/reload sshd if running
+/data/local/bin/chroot-debian.sh "sysctl --system >/dev/null 2>&1 || true"
+/data/local/bin/chroot-debian.sh "sshd -t && pkill -HUP -x sshd 2>/dev/null || true"
+
 # Clean up temporary stage buffer
 rm -rf "$STAGE"
 echo "Container files deployed successfully."

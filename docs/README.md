@@ -83,10 +83,10 @@ powershell -ExecutionPolicy Bypass -File ./workstation/healthcheck.ps1
 ### Core Platform Constraints
 
 * **The Silicon No-Reboot Invariant (Cold-Powerkey Latch):**  
-  **NEVER** issue host-level reboots (`reboot`, `reboot -f`, `echo b > /proc/sysrq-trigger`). On this MT6771 + MT6358 architecture with a dummy battery and no active USB V_BUS, software reboots collapse PMIC rails to 0V and latch into an unrecoverable shutdown state requiring physical `PWRKEY` ground assertion (`cold,powerkey`). Always restart the Debian container userland (`pkill -u oppo && /data/local/bin/chroot-debian.sh /usr/sbin/sshd`), never the silicon host.  
+  **NEVER** issue host-level reboots (`reboot`, `reboot -f`, `echo b > /proc/sysrq-trigger`). On this MT6771 + MT6358 architecture with a dummy battery and no active USB V_BUS, software reboots collapse PMIC rails to 0V and latch into an unrecoverable shutdown state requiring physical `PWRKEY` ground assertion (`cold,powerkey`). Always restart the Debian container userland (`pkill -u oppo && /data/local/bin/chroot-debian.sh /usr/sbin/sshd && /data/local/bin/chroot-debian.sh /usr/local/bin/start-runit.sh`), never the silicon host.  
     
 * **Host Maintenance Backdoor Boundary:**  
-  Android host files are bind-mounted at `/mnt/adb` and `/mnt/host-bin` for emergency interactive maintenance via `sudo nano` or `sudo micro`. These paths are **frozen platform invariants**. Daily application workloads must be managed via PM2 inside Debian userland rather than editing host boot scripts.  
+  Android host files are bind-mounted at `/mnt/adb` and `/mnt/host-bin` for emergency interactive maintenance via `sudo nano` or `sudo micro`. These paths are **frozen platform invariants**. Daily application workloads must be managed via `runit` (`/etc/service/`) inside Debian userland rather than editing host boot scripts.  
     
 * **The Backfeed Protection Rule:**  
   **NEVER** plug the PC USB cable into the phone if the 18W buck converter input is unpowered. Input voltage to the XL4015 must be active (`V_IN ≥ 9.0V`) before connecting a PC data cable to prevent reverse current from flowing through the converter's internal body diode.  

@@ -36,7 +36,7 @@ if [ -n "$V_RAW" ]; then
   else
     V_MV=$V_RAW
   fi
-  echo "PMIC Rail Voltage : ${V_MV} mV (Safe Bounds: 3950 - 4050 mV)"
+  echo "PMIC Rail Voltage : ${V_MV} mV (Safe Bounds: 3930 - 4050 mV)"
 else
   echo "PMIC Rail Voltage : Unable to read sysfs battery voltage"
 fi
@@ -47,21 +47,29 @@ echo "Battery Status    : $BATT_STATUS"
 echo -n "SoC Thermals      : "
 cat /sys/class/thermal/thermal_zone*/temp 2>/dev/null | head -n 4 | awk '{printf "%.1f C ", $1/1000}'
 echo ""
+D_TASKS=$(grep '^State:' /proc/[0-9]*/status 2>/dev/null | grep -c 'D ')
 echo -n "System Uptime     : "
-uptime
+echo "$(uptime | sed 's/^ *//') (includes ${D_TASKS} idle D-state kernel threads)"
 
 echo ""
 echo "================================================================="
-echo " 2. UFS 2.1 FLASH STORAGE I/O METRICS"
+echo " 2. UFS 2.1 FLASH STORAGE I/O & WEAR METRICS"
 echo "================================================================="
-if [ -f /sys/block/sda/stat ]; then
-  READ_IOS=$(awk '{print $1}' /sys/block/sda/stat)
-  WRITE_IOS=$(awk '{print $5}' /sys/block/sda/stat)
-  echo "Root UFS Device   : /dev/block/sda (Operational)"
-  echo "Cumulative I/O    : ${READ_IOS} Reads | ${WRITE_IOS} Writes"
+DATA_NODE=$(awk '$2 == "/data" {print $1; exit}' /proc/mounts)
+UFS_DEV=$(echo "$DATA_NODE" | sed -E 's|.*/(sd[a-z])[0-9]*$|\1|')
+[ ! -f "/sys/block/$UFS_DEV/stat" ] && UFS_DEV="sdc"
+if [ -f "/sys/block/$UFS_DEV/stat" ]; then
+  READ_IOS=$(awk '{print $1}' "/sys/block/$UFS_DEV/stat")
+  WRITE_IOS=$(awk '{print $5}' "/sys/block/$UFS_DEV/stat")
+  WRITE_GB=$(awk '{printf "%.2f", ($7 * 512) / 1073741824}' "/sys/block/$UFS_DEV/stat")
+  echo "Userdata Block    : /dev/block/$UFS_DEV (Backing ${DATA_NODE:-/data})"
+  echo "Cumulative I/O    : ${READ_IOS} Reads | ${WRITE_IOS} Writes (${WRITE_GB} GiB written)"
 else
   echo "Root Storage Node : Standard sysfs block stats unavailable"
 fi
+for f in /sys/devices/platform/bootdevice/health_descriptor/life_time_estimation_* /sys/devices/platform/bootdevice/health_descriptor/pre_eol_info; do
+  [ -f "$f" ] && printf "%-18s: %s\n" "NAND $(basename "$f" | sed 's/life_time_estimation_/wear_/')" "$(cat "$f" 2>/dev/null)"
+done
 
 echo ""
 echo "================================================================="
@@ -91,9 +99,10 @@ awk '
     printf "True Available RAM  : %5d MB (%4.1f%% free for workloads)\n", avail, pct_avail
   }
 ' /proc/meminfo
-echo -n "vfs_cache_pressure  : "
-cat /proc/sys/vm/vfs_cache_pressure 2>/dev/null || echo "unknown"
+echo -n "Sysctl Tuning       : vfs_cache_pressure=$(cat /proc/sys/vm/vfs_cache_pressure 2>/dev/null) | swappiness=$(cat /proc/sys/vm/swappiness 2>/dev/null)"
+echo ""
 df -h /data/local/debian/dev/shm 2>/dev/null | awk 'NR==2 {printf "Chroot /dev/shm     : %s / %s (%s used)\n", $3, $2, $5}'
+awk 'NR>1 {printf "Swap Device         : %-18s %4d MB / %4d MB (prio %s)\n", $1, $4/1024, $3/1024, $5}' /proc/swaps
 
 echo ""
 echo "Init Daemon States:"

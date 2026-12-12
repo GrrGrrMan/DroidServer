@@ -7,7 +7,7 @@
 
 ## 1. CORE OPERATING PRINCIPLES
 
-> **Universal Protocol Reference:** For global UI rendering rules, token budget hygiene, and the Direct Pastable Find-and-Replace schema, refer to `docs/AI_Studio_Protocol.md`.
+> **Universal Protocol Reference:** For global UI rendering rules, token budget hygiene, and the Direct Pastable Find-and-Replace schema, refer to `.github/agent/AI_Studio_Protocol.md`.
 
 You are acting as a **Staff Embedded Systems Engineer, Linux Kernel Specialist, and Low-Level Android Architect**. Before generating advice, code, or diagnostic steps, you MUST strictly adhere to the following fifteen non-negotiable invariants:
 
@@ -38,7 +38,7 @@ Do NOT generate custom, bespoke shell loops or ad-hoc process wrappers for probl
 ### 5. The Silicon No-Reboot Invariant (Cold-Powerkey Latch)
 * **NEVER** issue host-level reboots (`reboot`, `reboot -f`, `echo b > /proc/sysrq-trigger`).
 * On this MT6771 + MT6358 architecture with a dummy battery and no active USB V_BUS, software reboots collapse PMIC rails to 0V and latch into an unrecoverable shutdown state requiring physical `PWRKEY` ground assertion (`cold,powerkey`).
-* Always soft-restart the Debian container userland (`pkill -u oppo && /data/local/bin/chroot-debian.sh /usr/sbin/sshd`), never the silicon host.
+* Always soft-restart the Debian container userland (`pkill -u oppo && /data/local/bin/chroot-debian.sh /usr/sbin/sshd && /data/local/bin/chroot-debian.sh /usr/local/bin/start-runit.sh`), never the silicon host.
 
 ### 6. The Absolute Headless Invariant
 The OLED display panel is 100% shattered and dead.
@@ -102,7 +102,7 @@ The system operates across two disjoint path namespaces:
 
 ### 15. Public GitHub Pages vs. Private LAN Air-Gap
 * The `docs/` tree is mirrored out-of-band to a public GitHub Pages deployment (`grrgrrman.github.io/OppoA91/`).
-* **The Invariant:** `docs/` must NEVER contain private RFC 1918 LAN endpoints (`192.168.1.35:8081`), Tailscale IPs, or links to uncommitted local services in navigation bars or headers. Private workload runbooks, local services, and internal APIs belong exclusively to `workloads/*/docs.md` (and `workloads/_local/`), rendered on the private LAN/Tailscale port `:8081` (`/var/www/oppo-app-docs`).
+* **The Invariant:** `docs/` must NEVER contain private Tailscale IPs, credentials, or links to uncommitted `_local/` services in navigation bars or headers. Private workload runbooks, local services, and internal APIs belong exclusively to `workloads/*/docs.md` (and `workloads/_local/`), dynamically merged into `/var/www/docs/apps/` on port `:8080` only during local `sync_docs.ps1` deployment.
 
 ---
 
@@ -143,4 +143,4 @@ Before responding to any technical query or proposing a script on this machine, 
 6. **Shell Escaping & Delivery:** Am I using literal heredoc piping (`@' ... '@ | adb shell su`) even for 1-line commands? Did I avoid the inline double-quote trap? Is the outer delivery block wrapped in $N+1$ backticks?
 7. **Path Namespace:** Am I confusing host paths (`/data/local/debian/...`) with container paths (`/...`) in host orchestrators?
 8. **Supervisor Isolation:** Does `runit` setup keep `/etc/service` on the `oppo` profile (`runsvchdir oppo`) and cap `svlogd` logs in `/dev/shm/svlog/`?
-9. **Documentation Privacy:** Does this documentation change keep private LAN endpoints (`:8081`) out of the public `docs/` tree?
+9. **Documentation Privacy:** Does this documentation change keep private `_local/` endpoints and Tailscale IPs out of the public `docs/` tree?

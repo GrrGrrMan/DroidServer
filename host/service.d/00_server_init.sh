@@ -18,6 +18,11 @@ echo off > /sys/power/autosleep 2>/dev/null || true
 echo "droid-server" > /sys/power/wake_lock 2>/dev/null || true
 iw dev wlan0 set power_save off 2>/dev/null || true
 
+# Disable ColorOS UFS loopback swapfile (RAM Expansion) so swap uses RAM zram0 only
+for sw in $(awk '/loop|\/data\//{print $1}' /proc/swaps 2>/dev/null); do
+  swapoff "$sw" 2>/dev/null || true
+done
+
 # 3. Lock Wireless ADB to Port 5555
 setprop persist.adb.tcp.port 5555
 setprop service.adb.tcp.port 5555

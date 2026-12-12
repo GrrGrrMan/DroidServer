@@ -62,12 +62,14 @@ if ($localDirs -and $localDirs.Count -gt 0) {
   }
 }
 
-# Append dynamic app overlay to phone's sidebar
-Add-Content -Path "$STAGE/_sidebar.md" -Value $sidebarApps -Encoding UTF8
+# Append dynamic app overlay to phone's sidebar (UTF-8 without BOM)
+$utf8NoBom = [System.Text.UTF8Encoding]::new($false)
+$sidebarContent = [System.IO.File]::ReadAllText("$STAGE/_sidebar.md", $utf8NoBom) + $sidebarApps + "`n"
+[System.IO.File]::WriteAllText("$STAGE/_sidebar.md", $sidebarContent, $utf8NoBom)
 
-Write-Host ">>> Ensuring remote webroot $WEBROOT exists on phone..." -ForegroundColor Cyan
+Write-Host ">>> Ensuring remote webroot $WEBROOT exists on phone (pruning stale app docs)..." -ForegroundColor Cyan
 @'
-/data/local/bin/chroot-debian.sh "mkdir -p /var/www/docs && chown -R 1000:1000 /var/www/docs"
+/data/local/bin/chroot-debian.sh "mkdir -p /var/www/docs/apps && rm -f /var/www/docs/apps/*.md && chown -R 1000:1000 /var/www/docs"
 '@ | adb -s $TARGET_ADB shell su
 
 Write-Host ">>> Syncing documentation overlay to ${SERVER_USER}@${DEVICE_IP}:${WEBROOT}..." -ForegroundColor Cyan

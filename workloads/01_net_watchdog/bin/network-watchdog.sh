@@ -4,7 +4,6 @@ IFACE="wlan0"
 get_active_gateway() {
   local gw
   gw=$(ip route show table all 2>/dev/null | grep "default via" | grep "$IFACE" | head -n 1 | awk '{print $3}')
-  [ -z "$gw" ] && gw=$(getprop dhcp.${IFACE}.gateway 2>/dev/null)
   echo "$gw"
 }
 
