@@ -143,9 +143,6 @@ done
 command -v iw >/dev/null 2>&1 && iw dev wlan0 set power_save off 2>/dev/null || true
 [ -w /proc/net/wlan/setCAM ] && echo "CAM 1" > /proc/net/wlan/setCAM 2>/dev/null || true
 
-# Re-assert Wi-Fi CAM after wlan0 association
-echo "CAM 1" > /proc/net/wlan/setCAM 2>/dev/null || true
-
 # 5. Lock default gateway in the 'main' routing table
 # Scans all routing tables to capture Android netd's interface-specific gateway
 GATEWAY=$(ip route show table all 2>/dev/null | grep "default via" | grep "$IFACE" | head -n 1 | awk '{print $3}')
