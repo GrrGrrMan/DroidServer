@@ -114,7 +114,7 @@ dumpsys deviceidle disable 2>/dev/null || true
 # 2. Kernel Deep-Sleep & Latency Locks
 echo off > /sys/power/autosleep 2>/dev/null || true
 echo "droid-server" > /sys/power/wake_lock 2>/dev/null || true
-iw dev wlan0 set power_save off 2>/dev/null || true
+echo "CAM 1" > /proc/net/wlan/setCAM 2>/dev/null || true
 
 # Disable ColorOS UFS loopback swapfile (RAM Expansion) so swap uses RAM zram0 only
 for sw in $(awk '/loop|\/data\//{print $1}' /proc/swaps 2>/dev/null); do
@@ -137,6 +137,12 @@ while [ $TIMEOUT -gt 0 ]; do
   sleep 1
   TIMEOUT=$((TIMEOUT - 1))
 done
+
+# Re-assert Wi-Fi CAM after wlan0 association (driver may reset power-save on link up)
+echo "CAM 1" > /proc/net/wlan/setCAM 2>/dev/null || true
+
+# Re-assert Wi-Fi CAM after wlan0 association
+echo "CAM 1" > /proc/net/wlan/setCAM 2>/dev/null || true
 
 # 5. Lock default gateway in the 'main' routing table
 # Scans all routing tables to capture Android netd's interface-specific gateway

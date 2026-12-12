@@ -41,6 +41,7 @@ while true; do
       fi
 
       ip link set "$IFACE" up 2>/dev/null
+      [ -w /proc/net/wlan/setCAM ] && echo "CAM 1" > /proc/net/wlan/setCAM 2>/dev/null || true
       ip route replace default via "$GW" dev "$IFACE" table main 2>/dev/null || true
       ip rule add from all lookup main pref 30000 2>/dev/null || true
 
