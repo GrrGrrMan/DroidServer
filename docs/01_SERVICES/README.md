@@ -1,15 +1,14 @@
-# 01_SERVICES (Dynamic Workload Dashboard)
+# Services Dashboard
 
-> **Role:** Parent management dashboard for userland servers, developer tooling, IoT brokers, and resilience daemons running inside the Debian 12 ARM64 container.  
-> **Blast Radius:** **LOW (ISOLATED)**. Failures here impact only specific userland applications. The underlying Linux kernel, Android host OS, network layer, and physical power delivery remain 100% stable.
+Everything running inside Debian userland sits here. Mistakes in this layer only affect individual apps—the Android host, kernel, network, and power setup stay untouched.
 
 ---
 
-## 1. DYNAMIC WORKLOAD DISCOVERY
+## Quick Inspection Commands
 
-Never hardcode service names into master monitoring scripts. Run these commands from your management workstation (over wireless ADB) or inside an elevated Android shell to inspect container state dynamically:
+Run these from your workstation over wireless ADB when you want to see what's actually running right now:
 
-### A. Discover All Listening Ports and PIDs
+### Listening Ports
 
 **`[Workstation:PS>]`**
 ```powershell
@@ -18,7 +17,7 @@ Never hardcode service names into master monitoring scripts. Run these commands 
 '@ | adb -s 192.168.1.35:5555 shell su
 ```
 
-### B. Discover Top Memory & CPU Consuming Container Services
+### Top RAM / CPU Processes
 
 **`[Workstation:PS>]`**
 ```powershell
@@ -27,7 +26,7 @@ Never hardcode service names into master monitoring scripts. Run these commands 
 '@ | adb -s 192.168.1.35:5555 shell su
 ```
 
-### C. Check `runit` Supervised Workloads
+### `runit` Service Status
 
 **`[Workstation:PS>]`**
 ```powershell
@@ -38,61 +37,34 @@ Never hardcode service names into master monitoring scripts. Run these commands 
 
 ---
 
-## 2. WORKLOAD HYGIENE RULES
+## Rules of Thumb for Services
 
-### The Systemd Absence Constraint
-
-Because the Debian userland runs inside an Android-managed Linux mount namespace without systemd as PID 1, all `systemctl` commands will fail. All background daemons and scripts must be supervised via:
-
-* **`runit` (`runsvdir` + `svlogd`):** Default lightweight C process supervisor for all persistent services (`/etc/sv/` linked into `/etc/runit/runsvdir/oppo/`).  
-* **Traditional POSIX `/etc/init.d/` Scripts:** Fallback for legacy packages when foreground supervision isn't appropriate.  
-* **Standalone Foreground Wrappers:** Launched within persistent terminal multiplexers (`tmux` / `screen`) with direct PID capture.
-
-### Network Namespace Parity
-
-The Debian chroot shares the network stack, loopback interface, and local IP (`192.168.1.35`) directly with the Android host:
-
-* **Port Collision Rule:** **NEVER** bind a container service to port `5555` (permanently reserved for host ADB).  
-* **Privileged Ports:** Container services running under root (UID 0) can bind directly to standard low ports (e.g., `:22`, `:80`, `:123`, `:1883`, `:20128`).
-
-### Flash Wear Minimization (UFS 2.1 Longevity)
-
-The device uses soldered, non-replaceable UFS 2.1 NAND flash:
-
-* All high-frequency runtime logs stream via `svlogd` directly to volatile RAM in `/dev/shm/svlog/<service_name>/` (tmpfs).  
-* Every `svlogd` logger is bounded via `config` (`s524288`, `n2`: 512 KB per file, 2 retained = **1 MB ceiling** per service) to prevent `/dev/shm` tmpfs memory exhaustion.
-
-### The Headless Automation & Scraper Boundary
-
-* **STRICT PROHIBITION:** Never deploy full headless browser runtimes (`chromium`, `puppeteer`, `playwright`) or Android GUI automation (`uiautomator`) inside this machine.  
-* **Reasoning:** Android kernel namespace restrictions (`CLONE_NEWUSER`) break Chromium sandbox models, heavy browser processes trigger thermal throttling on Cortex-A73 cores, and running GUI tools requires resurrecting Android’s Zygote (wasting ~3.5 GB of RAM).  
-* **Ingestion Architectural Standard:** Workloads requiring web extraction (such as the AliExpress evaluation engine) must use client-side browser DOM extraction (Bookmarklets / Tampermonkey scripts on your workstation) that send structured JSON payloads to local container API endpoints.
+* **No `systemd`:** Debian runs inside an Android chroot, so `systemctl` doesn't work. Use `runit` (`/etc/sv/` symlinked into `/etc/runit/runsvdir/oppo/`), plain `/etc/init.d/` scripts if a package insists, or `tmux` for ad-hoc foreground tasks.
+* **Shared network stack:** The chroot shares the phone's IP (`192.168.1.35`) and ports directly with Android. Never bind anything to port `5555` (that's reserved for wireless ADB). Root services can bind normal low ports like `:22`, `:80`, or `:123`.
+* **Keep logs in RAM:** Pipe daemon logs through `svlogd` into `/dev/shm/svlog/<service>/` with the standard cap (`s524288`, `n2` = 1 MB max per service) so nothing chews up the soldered flash or fills `/dev/shm`.
+* **Know what doesn't fit:** Heavy browsers, Docker, `systemd`, sustained transcoding/builds, and GUI tools are all a bad match here. See [What Not to Run](Limitations.md) for the short list.
 
 ---
 
-## 3. ACTIVE PORT & SERVICE REGISTRY
+## Built-In Ports & Services
 
-| Service / Daemon | Port / Endpoint | Protocol / User | Lifecycle Supervisor |
+| Service | Port / Endpoint | Runs As | Managed By |
 | :--- | :--- | :--- | :--- |
-| **Host ADB Daemon** | TCP `:5555` | Android Host (`adbd`) | Android init (`00_server_init.sh`) |
-| **Debian OpenSSH** | TCP `:22` | Debian Root / `oppo` | `chroot-debian.sh` (`/usr/sbin/sshd`) |
-| **Tailscale Daemon** | WireGuard / Mesh (`100.x.y.z`) | Debian Root | `runit` (`tailscaled`) |
-| **Chrony NTP** | UDP `:123` (Client) | Debian Root | `runit` (`chrony`) |
-| **Network Watchdog** | Layer 3 Keepalive | Debian Root | `runit` (`net-watchdog`) |
-| **Documentation Portal** | TCP `:8080` | Debian (`oppo` via `chpst`) | `runit` (`docs`) |
+| **Android ADB** | TCP `:5555` | Android host (`adbd`) | Android init (`00_server_init.sh`) |
+| **OpenSSH** | TCP `:22` | Debian root / `oppo` | `chroot-debian.sh` (`/usr/sbin/sshd`) |
+| **Tailscale** | Tailnet (`100.x.y.z`) | Debian root | `runit` (`tailscaled`) |
+| **Chrony NTP** | UDP `:123` (client) | Debian root | `runit` (`chrony`) |
+| **Network Watchdog** | Layer 3 keepalive | Debian root | `runit` (`net-watchdog`) |
+| **Docs Portal** | TCP `:8080` | Debian (`oppo` via `chpst`) | `runit` (`docs`) |
 
 ---
 
-## 4. THE MODULAR WORKLOAD ARCHITECTURE
+## How Workloads Are Packaged
 
-To protect system integrity and eliminate documentation drift, application workloads are decoupled from the public platform documentation:
+Apps live in `workloads/<name>/` instead of being hardcoded into the platform docs:
 
-1. **Autonomous Workload Units (`workloads/<name>/`):**  
-   Every userland service, background daemon, or tooling suite is deployed as a modular package containing:
-   * `install.sh`: Idempotent installation script using flash-safe `runit` and APT helpers from `workloads/_lib/helpers.sh`.
-   * `uninstall.sh`: Clean, reversible teardown script purging packages, `runit` symlinks/loggers, and state.
-   * `docs.md`: Dedicated service runbook, port bindings, and health checks.
-2. **Unified Documentation Overlay (`:8080`):**  
-   All `docs.md` files from `workloads/` (and private uncommitted modules in `workloads/_local/`) are dynamically compiled into the Documentation Portal at `/var/www/docs/apps/` via `sync_docs.ps1` and served alongside platform runbooks on port `8080`.
-3. **Blueprint Standard:**  
-   When drafting a new workload, use `workloads/_TEMPLATE/` as the implementation template and `docs/01_SERVICES/_TEMPLATE.md` as the operational contract reference.
+* `install.sh` - Idempotent installer using helpers from `workloads/_lib/helpers.sh`.
+* `uninstall.sh` - Clean teardown (stops `runit` service, removes files/packages).
+* `docs.md` - Short runbook with ports, paths, and notes.
+
+When you run `sync_docs.ps1`, every `docs.md` from `workloads/` (plus private ones in `workloads/_local/`) gets copied into `/var/www/docs/apps/` and added to the sidebar on port `:8080`. Use `workloads/_TEMPLATE/` for the scripts and [Service Doc Template](_TEMPLATE.md) as a starting point for new docs.

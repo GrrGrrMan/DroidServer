@@ -1,14 +1,13 @@
-# Tailscale Mesh VPN (`06_tailscale`)
+# Tailscale (`06_tailscale`)
 
-> **Role:** Zero-trust WireGuard mesh overlay and passwordless Tailscale SSH access.  
-> **Lifecycle:** Supervised by `runit` (`/etc/service/tailscaled`).  
-> **Log Buffer:** `/dev/shm/svlog/tailscaled/current` (512 KB × 2 cap via `svlogd` in RAM tmpfs).
+WireGuard mesh VPN and Tailscale SSH for reaching the phone outside your local network.
 
----
+* **Supervisor:** `runit` (`/etc/service/tailscaled`)
+* **Logs:** `/dev/shm/svlog/tailscaled/current` (512 KB x 2 cap in RAM)
 
-## 1. OPERATIONAL SPECIFICATION
+## Details
 
-* **Required Flag:** `--tun=userspace-networking` (avoids Android `netd` `SO_MARK` routing collisions).
+* **Required flag:** `--tun=userspace-networking` (avoids Android `netd` `SO_MARK` routing conflicts).
 * **Socket:** `/run/tailscale/tailscaled.sock`
-* **Persistent State:** `/var/lib/tailscale/tailscaled.state`
-* **Verify:** `tailscale status && tailscale ip -4`
+* **State:** `/var/lib/tailscale/tailscaled.state`
+* **Check:** `tailscale status && tailscale ip -4`

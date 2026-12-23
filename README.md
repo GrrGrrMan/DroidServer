@@ -1,4 +1,4 @@
-# DroidServer: Universal Headless Android Linux Server Framework
+# DroidServer: Headless Android Linux Server Framework
 
 [![Debian 12](https://img.shields.io/badge/Userland-Debian_12_(Bookworm)-A80056?style=flat-square&logo=debian&logoColor=white)](https://www.debian.org/)
 [![Kernel](https://img.shields.io/badge/Kernel-Linux_ARM64-333333?style=flat-square&logo=linux&logoColor=white)](https://kernel.org/)
@@ -8,74 +8,75 @@
 [![Process Supervisor](https://img.shields.io/badge/Supervisor-runit-2B037A?style=flat-square&logo=linux&logoColor=white)](http://smarden.org/runit/)
 [![Mesh Network](https://img.shields.io/badge/Overlay-Tailscale-000000?style=flat-square&logo=tailscale&logoColor=white)](https://tailscale.com)
 
-> Transform recycled, display-shattered, or retired Android smartphones into high-efficiency, 24/7 headless ARM64 Linux servers running native Debian 12 (Bookworm) with **0% virtualization loss** and **zero flash wear**.
+Turn an old or screen-cracked Android phone into a quiet, low-power ARM64 Linux server running native Debian 12 (Bookworm) straight on the phone's kernel. No VM overhead, no bloated emulation layer, and no constant writes wearing out the internal flash.
 
 ---
 
-## Architectural Highlights
+## How It Works
 
-* **Native Mount Namespace (Chroot):** Runs directly on the Android Linux kernel with unvirtualized bare-metal performance, bypassing PRoot/VM emulation penalties.
-* **Surgical RAM Liberation:** Selectively halts display compositors and the Android Java framework (`ctl.stop zygote`, `ctl.stop surfaceflinger`) while keeping `netd` alive, freeing **3.0 GB to 4.5 GB of RAM** for Linux userland.
-* **Flash Endurance Layer (RAM tmpfs):** Eliminates write wear on soldered UFS/eMMC NAND flash. High-frequency package caches (`pip`, `npm`), runtime bytecode (`.pycache`), volatile sockets, and daemon logs are routed exclusively to RAM tmpfs (`/dev/shm`, `/run`, `/tmp`).
-* **Hardware Abstraction (Two-Tier Power):** Supports software charge limiting (capping retained batteries at 60%–70% via sysfs/ACC) as well as hardware battery emulation (DC buck regulated conversion).
-* **Virtual IPMI Console (Wireless ADB):** Out-of-band management remains reachable via Wireless ADB on port `5555` even if container OpenSSH services freeze.
+* **Native chroot, not a VM:** Debian runs directly on top of the Android Linux kernel. You get bare-metal speed without PRoot or emulator penalties.
+* **Stops the Android UI, keeps networking:** Halts the Java framework and display compositor (`ctl.stop zygote`, `ctl.stop surfaceflinger`) while leaving `netd` running. Frees up around 3.0 to 4.5 GB of RAM on a typical phone.
+* **Logs and caches live in RAM:** Phone flash memory is soldered down and can't be swapped out, so `pip`/`npm` caches, `.pyc` files, sockets, and daemon logs all go to tmpfs (`/dev/shm`, `/run`, `/tmp`).
+* **Two power options:** Either keep the battery and cap charging around 60%-70% in software, or remove the cell entirely and feed the BMS board regulated DC power (about 4.0 V).
+* **Out-of-band backup access:** Wireless ADB stays open on port `5555`, so you can still get into the host even if container SSH breaks.
 
 ---
 
-## Reference Hardware Baseline (Oppo A91 Build)
+## Reference Build (Oppo A91)
 
-| Subsystem | Specification | Notes |
+| Part | Details | Notes |
 | :--- | :--- | :--- |
-| **SoC** | MediaTek Helio P70 (`MT6771V`) | Octa-core: 4× Cortex-A73 @ 2.11 GHz + 4× Cortex-A53 @ 2.0 GHz |
-| **Memory** | 8 GB LPDDR4X | **~6.6 GB liberated** for userland via surgical init control |
-| **Storage** | 128 GB UFS 2.1 | All volatile logs/caches pinned to RAM tmpfs |
-| **Power Stack** | 9V PD/QC -> XL4015 Buck (4.00V DC) | Desoldered OEM BMS tabs; zero pouch-cell swelling risk |
-| **Host OS** | ColorOS 11 (Android 11) | Kernel `4.14.186+` with Magisk Root |
-| **Container** | Debian 12 (Bookworm) ARM64 | 9 canonical mounts (`proc`, `sys`, `dev`, `shm`, `run`, `tmp`, etc.) |
-| **Mesh Access** | Tailscale WireGuard Overlay | Out-of-band passwordless SSH access |
+| **SoC** | MediaTek Helio P70 (`MT6771V`) | 4x Cortex-A73 @ 2.11 GHz + 4x Cortex-A53 @ 2.0 GHz |
+| **RAM** | 8 GB LPDDR4X | ~6.6 GB free once Android UI is stopped |
+| **Storage** | 128 GB UFS 2.1 | Volatile logs and caches redirected to RAM |
+| **Power** | 9V PD/QC -> XL4015 Buck (4.00V DC) | Pouch cell removed; runs straight through the stock BMS |
+| **Host OS** | ColorOS 11 (Android 11) | Kernel `4.14.186+`, rooted with Magisk |
+| **Userland** | Debian 12 (Bookworm) ARM64 | 9 standard bind/virtual mounts |
+| **Remote Access** | Tailscale | Passwordless SSH from outside the LAN |
 
 ---
 
-## Quick Navigation & Documentation
+## Documentation
 
-* **[Platform Architecture](docs/00_PLATFORM/README.md):** The core invariant stack governing host Android and container runtimes.
-* **[Power & Thermals](docs/00_PLATFORM/Hardware_Power.md):** Software battery limiting vs. physical dummy battery regulation.
-* **[Oppo A91 Hardware Case Study](docs/hardware/oppo_a91.md):** Complete hardware conversion runbook (XL4015 calibration, BMS tweezer jump, MTK BROM unbricking).
-* **[Chroot Engine](docs/00_PLATFORM/Chroot_Engine.md):** Mount namespace management, SUID flags, and OpenSSH configuration.
-* **[Service Catalog](docs/01_SERVICES/README.md):** `runit`-supervised daemons (Tailscale, Chrony NTP, Network Watchdog, Docsify).
+* **[Overview](docs/README.md):** Specs, quick health check, and ground rules.
+* **[Platform Architecture](docs/00_PLATFORM/README.md):** How power, Android recovery, the chroot, and runtimes fit together.
+* **[Power & Thermals](docs/00_PLATFORM/Hardware_Power.md):** Software charge limiting vs. dummy battery DC conversion.
+* **[Oppo A91 Hardware Notes](docs/hardware/oppo_a91.md):** Specific wiring, voltage calibration, BMS wake-up trick, and BROM flashing notes.
+* **[Chroot Setup](docs/00_PLATFORM/Chroot_Engine.md):** Mount script, `suid` flags, OpenSSH, and stopping the Android UI.
+* **[Services](docs/01_SERVICES/README.md):** `runit` services (Tailscale, Chrony, network watchdog, docs portal) and what this setup isn't meant for.
 
 ---
 
-## Workstation Operations (VS Code / PowerShell)
+## Workstation Scripts (VS Code / PowerShell)
 
-All deployment and maintenance tasks are automated via VS Code tasks (`Ctrl+Shift+B`) or PowerShell scripts in `./workstation/`:
+All regular deployment tasks live in `./workstation/` and can be run from VS Code (`Ctrl+Shift+B`) or PowerShell:
 
 ```powershell
-# Copy config template and configure local target IP:
+# Copy the example config and set your phone's IP:
 Copy-Item ./config.env.example ./config.env
 
-# Universal hardware and container health probe:
+# Check voltage, thermals, RAM, mounts, and running services:
 powershell -ExecutionPolicy Bypass -File ./workstation/healthcheck.ps1
 
-# Deploy updated host scripts (chroot launcher, init pipeline):
+# Push host scripts (chroot launcher and boot script):
 powershell -ExecutionPolicy Bypass -File ./workstation/push_host_scripts.ps1
 
-# Deploy container userland configuration and dotfiles:
+# Push container configs and dotfiles:
 powershell -ExecutionPolicy Bypass -File ./workstation/push_container.ps1
 
-# Deploy modular workloads (00_base, 01_net_watchdog, chrony, etc.):
+# Deploy workloads (00_base, 01_net_watchdog, chrony, etc.):
 powershell -ExecutionPolicy Bypass -File ./workstation/deploy_workload.ps1
 
-# Sync documentation portal with dynamic workload overlay:
+# Sync the docs portal (merges local workload docs automatically):
 powershell -ExecutionPolicy Bypass -File ./workstation/sync_docs.ps1
 ```
 
 ---
 
-## Primary Endpoints
+## Endpoints
 
-* **Local SSH:** `ssh oppo@<device-ip>` (Port `22`, passwordless `sudo`)
-* **Tailscale SSH:** `ssh oppo@oppo-server` (Keyless out-of-band mesh)
+* **LAN SSH:** `ssh oppo@<device-ip>` (port `22`, passwordless `sudo`)
+* **Tailscale SSH:** `ssh oppo@oppo-server`
 * **Wireless ADB:** `adb connect <device-ip>:5555`
-* **Documentation Portal:** `http://<device-ip>:8080` (Consolidated single-port portal)
-* **Out-of-Band Docs:** `https://grrgrrman.github.io/DroidServer/`
+* **Docs Portal:** `http://<device-ip>:8080`
+* **Hosted Public Docs:** `https://grrgrrman.github.io/DroidServer/`

@@ -1,26 +1,21 @@
-# Base System Packages (`00_base`)
+# Base Packages (`00_base`)
 
-> **Role:** Core interactive CLI utilities and system inspectors.  
-> **Lifecycle:** Debian APT package suite managed via declarative manifest (`packages.apt`).  
-> **Flash Wear:** Cached archives purged immediately via `apt-get clean`.
+Basic CLI tools and process utilities installed from Debian apt via `packages.apt`. Apt cache is cleared right after installing to keep flash writes down.
 
----
+## Included Packages
 
-## 1. INSTALLED UTILITIES
-
-| Utility | Command | Purpose |
+| Package | Command | What It's For |
 | :--- | :--- | :--- |
-| **htop** | `htop` | Interactive process viewer and per-core CPU telemetry (A73 vs A53 clusters). |
-| **tmux** | `tmux` | Terminal multiplexer for persistent interactive sessions. |
-| **curl** | `curl` | HTTP/HTTPS transfer client for API interaction. |
-| **jq** | `jq` | Lightweight command-line JSON processor. |
-| **ncdu** | `ncdu` | NCurses disk usage analyzer for storage monitoring. |
-| **iputils-ping** | `ping` | ICMP probe utility required by `01_net_watchdog`. |
-| **runit** | `runsvdir`, `sv`, `svlogd` | Ultra-lightweight C process supervisor and bounded RAM logger. |
----
+| **htop** | `htop` | Live process and per-core CPU view (A73 vs A53) |
+| **tmux** | `tmux` | Keeps shell sessions alive if SSH drops |
+| **curl** | `curl` | Quick HTTP checks and downloads |
+| **jq** | `jq` | Reading/filtering JSON in shell scripts |
+| **ncdu** | `ncdu` | Finding what's eating disk space |
+| **iputils-ping** | `ping` | ICMP ping (also used by `01_net_watchdog`) |
+| **procps** | `ps`, `free`, `uptime`, `sysctl` | Standard process and memory tools |
+| **runit** | `runsvdir`, `sv`, `svlogd` | Lightweight C process supervisor with capped RAM logs |
 
-## 2. EXTENSION CONTRACT
+## Adding a Package
 
-To add any standard Debian package to this server:
-1. Append the package name to `workloads/00_base/packages.apt`.
+1. Add the Debian package name to `workloads/00_base/packages.apt`.
 2. Run `Phone: Deploy Workloads` from VS Code (`Ctrl+Shift+B`).

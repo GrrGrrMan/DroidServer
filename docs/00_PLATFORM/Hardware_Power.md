@@ -1,73 +1,71 @@
-# Power & Thermal Management (Sub-Tab: 00_PLATFORM)
+# Power & Thermals
 
-> **Scope:** Universal power delivery architectures, software charging threshold control, battery health preservation, thermal dissipation standards, and electrical invariants for 24/7 Android servers.  
-> **Blast Radius:** **CRITICAL**. Electrical or thermal faults cause hardware brownouts, battery swelling, PMIC latching, or permanent silicon shutdown.
+Running a phone plugged in 24/7 isn't great for a lithium pouch battery, so this setup supports two ways to power it safely, plus basic passive cooling notes.
 
 ---
 
-## 1. THE TWO-TIER POWER ARCHITECTURE
-
-Headless Android servers operate under one of two power architectures:
+## Two Ways to Power It
 
 ```text
-┌────────────────────────────────────────────────────────────────────────┐
-│                   Power Management Architecture                        │
-└───────────────────────────────────┬────────────────────────────────────┘
-                                    │
-         ┌──────────────────────────┴──────────────────────────┐
-         ▼                                                     ▼
-┌─────────────────────────────────┐   ┌───────────────────────────────────┐
-│   TIER 1: SOFTWARE-CONTROLLED   │   │     TIER 2: PHYSICAL EMULATION    │
-│        (Non-Invasive, Standard) │   │        (Dedicated Server Build)   │
-├─────────────────────────────────┤   ├───────────────────────────────────┤
-│ • OEM Battery Retained          │   │ • OEM Cell Desoldered             │
-│ • Continuous USB-C Wall Power   │   │ • External 4.00V DC Buck Supply   │
-│ • Charge Level Capped (60%-70%) │   │ • Zero Pouch Swelling Risk        │
-│ • Direct Sysfs Ingestion:       │   │ • Detailed Case Study:            │
-│   - charging_enabled = 0        │   │   [Oppo A91 Hardware Mod]         │
-│   - battery_charging_enabled = 0│   │   (docs/hardware/oppo_a91.md)     │
-└─────────────────────────────────┘   └───────────────────────────────────┘
+                       Power Setup Options
+                                |
+           +--------------------+--------------------+
+           |                                         |
+           v                                         v
++---------------------------+             +---------------------------+
+| Option 1: Keep Battery    |             | Option 2: Dummy Battery   |
+| (No soldering required)   |             | (Dedicated 24/7 build)    |
++---------------------------+             +---------------------------+
+| - OEM cell stays inside   |             | - Pouch cell removed      |
+| - Plugged into USB-C      |             | - 4.00V DC buck converter |
+| - Charge capped at 60-70% |             | - No battery swelling     |
+| - Controlled via sysfs    |             | - Oppo A91 walkthrough:   |
+|   or Magisk ACC module    |             |   docs/hardware/          |
+|                           |             |   oppo_a91.md             |
++---------------------------+             +---------------------------+
 ```
 
 ---
 
-## 2. TIER 1: SOFTWARE CHARGE LIMITING (RETAINED BATTERY)
+## Option 1: Software Charge Limiting (Battery Retained)
 
-For devices retaining their internal lithium-ion/polymer pouch cell:
-* **The Hazard:** Holding a lithium cell at 100% state-of-charge ($4.35\text{V}–4.40\text{V}$) under 24/7 continuous wall power accelerates electrolyte decomposition and causes pouch swelling.
-* **The Policy:** Bound charging between **60% and 70%** state-of-charge.
-* **Kernel Sysfs Control Nodes:** The system identifies and toggles the kernel charging gate:
+If you want to leave the stock battery inside without opening the phone:
+
+* **Why bother:** Sitting at 100% (`4.35V - 4.40V`) around the clock wears out lithium cells quickly and eventually makes them swell.
+* **Target range:** Keep charge between **60% and 70%**.
+* **Sysfs toggles:** Depending on the phone/kernel, one of these usually cuts charging:
   ```bash
-  # Common Android charge control sysfs interfaces:
   echo 0 > /sys/class/power_supply/battery/charging_enabled 2>/dev/null || true
   echo 0 > /sys/class/power_supply/battery/battery_charging_enabled 2>/dev/null || true
   echo 1 > /sys/class/power_supply/battery/store_mode 2>/dev/null || true
   ```
-* Advanced users can deploy the Magisk/KernelSU module **ACC (Advanced Charging Controller)** to automate charging thresholds at the kernel level.
+* If you don't want to script this yourself, the **ACC (Advanced Charging Controller)** Magisk/KernelSU module handles threshold cycling automatically.
 
 ---
 
-## 3. TIER 2: PHYSICAL DUMMY BATTERY CONVERSION
+## Option 2: Dummy Battery (Regulated DC)
 
-For dedicated server builds where the internal pouch cell is retired or removed:
-* The cell is desoldered and replaced with a regulated DC buck converter tuned to **3.95V – 4.00V DC**.
-* Detailed schematics, trimmer calibration procedures, BMS sleep-lockout recovery jumpering, and BootROM capture rules are documented in the **[Oppo A91 Case Study](../hardware/oppo_a91.md)**.
+For a dedicated server build with the pouch cell removed:
+
+* Desolder the cell tabs from the stock battery protection board (BMS) and feed it a regulated **3.95V - 4.00V DC** from a buck converter.
+* Wiring details, voltage tuning, waking up a locked BMS board, and BROM recovery notes for the Oppo A91 live in **[Oppo A91 Hardware Notes](../hardware/oppo_a91.md)**.
 
 ---
 
-## 4. UNIVERSAL THERMAL MANAGEMENT STANDARDS
+## Cooling & Thermals
 
-1. **Passive Convective Chimney:** Position the device vertically or elevated on nylon standoffs to promote unobstructed chimney airflow across chassis heat spreaders.
-2. **Thermal Trip Thresholds:** ARM Cortex performance clusters begin throttling at $\approx 55^\circ\text{C} – 65^\circ\text{C}$ on mobile SoCs. Idle thermals should remain below $45^\circ\text{C}$.
-3. **Telemetry Ingestion:** Thermal sensors are monitored directly via sysfs:
+1. **Give it airflow:** Stand the phone upright or prop it up on small standoffs so heat can rise off the back/shields instead of trapping against a desk.
+2. **Rough temp targets:** Mobile Cortex performance cores usually start throttling around `~55C - 65C`. Sitting below `45C` at idle is comfortable.
+3. **Reading temps directly:**
    ```bash
    cat /sys/class/thermal/thermal_zone*/temp
    ```
 
 ---
 
-## 5. BACKFEED & POWER SEQUENCING RULES
+## USB & Backfeed Notes
 
-When working with external DC power regulation:
-* **$V_{\text{IN}} \ge 9.0\text{V}$ Before PC USB:** The external regulator must be powered on before connecting a workstation USB data cable to prevent reverse current from forward-biasing buck converter parasitic body diodes.
-* **USB $V_{\text{BUS}}$ Integrity:** Do not physically cut the red 5V USB wire. Modern PMICs require an active $V_{\text{BUS}}$ signal on `VBUS_DET` to enable the USB PHY hardware and enumerate ADB or BootROM interfaces.
+When running off an external buck converter:
+
+* **Power the buck first (`V_IN >= 9.0V` before PC USB):** Always turn on the external supply before plugging a USB data cable into a computer. Otherwise current can backfeed through the converter's body diode.
+* **Don't cut the USB 5V (`V_BUS`) wire:** Most phone PMICs check `VBUS_DET` to wake up the USB controller. If that wire is cut, ADB and BootROM mode won't enumerate.

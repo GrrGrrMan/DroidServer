@@ -1,83 +1,74 @@
-# 00_PLATFORM (Master Platform Invariants & Architecture)
+# Platform Overview
 
-> **Role:** Parent management dashboard for the four-tier infrastructure foundation: physical DC power regulation, MediaTek BROM/bootloader recovery, native Debian mount namespaces, and core language runtime engines.  
-> **Blast Radius:** **CRITICAL (PLATFORM-WIDE)**. Failures at this layer result in hardware thermal shutdown, Little Kernel bootloops, loss of root authority, or catastrophic container filesystem unmounts.
+This section covers the four lower layers that make the phone act like a reliable little Linux box: power, Android host recovery, the Debian chroot, and the core runtimes. App-level services sit on top of this and shouldn't need to touch anything down here.
 
 ---
 
-## 1. THE FOUR-TIER INVARIANT STACK
-
-The platform is constructed as a decoupled four-layer infrastructure foundation. Modifications to higher layers (such as userland services in `01_SERVICES`) must never violate the electrical, kernel, or permission invariants of lower platform tiers:
+## How the Layers Stack Up
 
 ```text
-┌────────────────────────────────────────────────────────────────────────┐
-│ Layer 3: RUNTIME ENGINES (00_PLATFORM/Runtime_Essentials)              │
-│ - Node.js 24 LTS | Python 3.11.2 (PEP 668) | runit Process Supervisor  │
-│ - Ephemeral tmpfs caching (/dev/shm, /run, /tmp) protecting UFS 2.1    │
-├────────────────────────────────────────────────────────────────────────┤
-│ Layer 2: CONTAINER RUNTIME (00_PLATFORM/Chroot_Engine)                 │
-│ - Debian 12 Bookworm ARM64 Chroot (0% PRoot Virtualization Loss)       │
-│ - 9 Active Mounts: proc, sys, dev, dev/pts, shm, run, tmp, adb, bin    │
-│ - Surgical 'ctl.stop' Memory Reclaim (Netd preserved, ~3.5GB liberated)│
-├────────────────────────────────────────────────────────────────────────┤
-│ Layer 1: HOST OS & RECOVERY (00_PLATFORM/Host_Recovery)                │
-│ - ColorOS 11 (Android 11) | Magisk Root v30.7 | Linux Kernel 4.14.186+ │
-│ - Unified 00_server_init.sh pipeline | Table main routing lock         │
-├────────────────────────────────────────────────────────────────────────┤
-│ Layer 0: ELECTRICAL & PHYSICAL (00_PLATFORM/Hardware_Power)            │
-│ - XL4015 DC Regulated Rail (3.93V - 4.00V) -> Desoldered OEM BMS tabs   │
-│ - Chassis Screw Torqued (Volume Ground) | MT6358 PMIC Cold-Powerkey    │
-└────────────────────────────────────────────────────────────────────────┘
++-------------------------------------------------------------------------+
+| Layer 3: Runtimes & Supervision (Runtime_Essentials.md)                 |
+| - Node.js 24 LTS | Python 3.11.2 (venvs) | runit + svlogd               |
+| - Caches and logs kept in RAM tmpfs (/dev/shm, /run, /tmp)              |
++-------------------------------------------------------------------------+
+| Layer 2: Debian Chroot (Chroot_Engine.md)                               |
+| - Debian 12 Bookworm ARM64 directly on the Android kernel (no PRoot/VM) |
+| - 9 mounts: proc, sys, dev, dev/pts, shm, run, tmp, adb, host-bin       |
+| - Stops Android UI via ctl.stop (keeps netd running, frees ~3.5 GB RAM) |
++-------------------------------------------------------------------------+
+| Layer 1: Android Host & Recovery (Host_Recovery.md)                     |
+| - ColorOS 11 (Android 11) | Magisk v30.7 | Kernel 4.14.186+             |
+| - Boot script 00_server_init.sh | default gateway pinned in table main  |
++-------------------------------------------------------------------------+
+| Layer 0: Power & Hardware (Hardware_Power.md)                           |
+| - XL4015 buck set to 3.95V - 4.00V DC -> stock BMS board                |
+| - Passive heatsinks | chassis screw kept in for BROM button ground      |
++-------------------------------------------------------------------------+
 ```
 
 ---
 
-## 2. HARDWARE & KERNEL SYSFS TELEMETRY
+## Quick Telemetry Check
 
-Execute the master healthcheck from your workstation terminal or via VS Code (`Ctrl+Shift+B`):
+Run the health check script from your workstation (or press `Ctrl+Shift+B` in VS Code):
 
 **`[Workstation:PS>]`**
 ```powershell
 powershell -ExecutionPolicy Bypass -File ./workstation/healthcheck.ps1
 ```
 
-### Telemetry Baseline
+### Healthy Baseline
 
-| Subsystem | Target Metric | Safe Bounds / Implication |
+| Check | Expected | What It Means |
 | :--- | :--- | :--- |
-| **Rail Voltage** | `3930` – `4000` mV | XL4015 buck operating above PMIC UVLO (3400 mV) and below OVP (4350 mV) |
-| **Battery Status** | `Not charging` | Normal for OEM BMS dummy battery with unpopulated thermistor lines |
-| **SoC Thermals** | `25°C` – `50°C` | Cool idle under passive heatsinks; values of `-127°C` are unpopulated channels |
-| **Container Mounts** | Exactly `9 of 9` | `proc`, `sys`, `dev`, `dev/pts`, `dev/shm`, `run`, `tmp`, `mnt/adb`, `mnt/host-bin` |
-| **Active Gateway** | Pinned in `table main` | Pinned default route via active subnet gateway preventing network isolation |
-| **Netd Status** | `running` | Native Linux network manager preserved; DNS and routing tables intact |
+| **Rail Voltage** | `3930` - `4000` mV | Comfortably above PMIC UVLO (3400 mV) and below OVP (4350 mV) |
+| **Battery Status** | `Not charging` | Normal for a dummy battery without thermistor lines hooked up |
+| **SoC Thermals** | `25C` - `50C` | Normal idle temp on passive heatsinks (`-127C` = unused sensor channel) |
+| **Chroot Mounts** | `9 of 9` | `proc`, `sys`, `dev`, `dev/pts`, `dev/shm`, `run`, `tmp`, `mnt/adb`, `mnt/host-bin` |
+| **Default Gateway** | Pinned in `table main` | Keeps routing working after Android UI shuts down |
+| **Netd** | `running` | Native network manager is still alive |
 
 ---
 
-## 3. NON-NEGOTIABLE PLATFORM INVARIANTS
+## Things Worth Noting
 
-| Parameter | Operational Boundary | Failure Consequence if Violated |
+| Area | Rule / Limit | Why |
 | :--- | :--- | :--- |
-| **Rail Voltage (`V_BAT`)** | **3.95V – 4.00V DC** | `<3.40V` triggers MT6358 PMIC UVLO brownout; `>4.35V` trips BMS OVP latch. |
-| **Backfeed Protection** | **`V_IN >= 9.0V` before PC USB** | Reverse current forward-biases XL4015 internal body diode, risking board destruction. |
-| **Silicon Reboot Rule** | **NEVER issue host reboot** | Without USB `V_BUS`, warm resets drop PMIC rails to 0V and latch into hard shutdown (`cold,powerkey`). |
-| **Headless Integrity** | **OLED 100% shattered** | Android GUI tools (`uiautomator`) waste 3.5 GB RAM and crash on unresolvable slider captchas. |
-| **Socket Permissions** | **Android GID 3003 (`aid_inet`)** | Non-root users (`oppo`) fail with `Permission denied` on all network socket calls. |
-| **Flash Wear Limit** | **RAM tmpfs buffers** | Ephemeral caches, runtime sockets, and compile trees must live in `/dev/shm`, `/run`, and `/tmp`. |
-| **Maintenance Mounts** | **`/mnt/adb` and `/mnt/host-bin` frozen** | Accidental edits to host scripts break container autostart on subsequent boots. |
-| **Mount Check Guard** | **Parse `/proc/mounts`** | Toybox `mountpoint -q` fails on same-filesystem bind mounts, creating runaway mount leaks. |
+| **Rail Voltage (`V_BAT`)** | `3.95V - 4.00V DC` | Under `3.40V` trips the MT6358 PMIC under-voltage cutoff; over `4.35V` trips BMS over-voltage protection. |
+| **Backfeed Safety** | `V_IN >= 9.0V` before PC USB | Powering the buck first stops current from backfeeding through its internal diode when you plug in a PC cable. |
+| **Reboots** | Avoid host `reboot` | With no battery and no USB charging voltage, a warm reboot drops rails to 0V and latches the board off (`cold,powerkey`). Restart the Debian userland instead. |
+| **Headless Build** | Screen is dead | Stick to CLI/headless tools. Anything requiring Android's UI stack keeps ~3.5 GB of RAM tied up. |
+| **Network Permissions** | Group `aid_inet` (GID 3003) | Android blocks non-root sockets unless the user is in `aid_inet`. |
+| **Flash Wear** | Keep temp writes in RAM | Soldered UFS 2.1 flash can't be replaced, so caches, sockets, and logs belong in `/dev/shm`, `/run`, and `/tmp`. |
+| **Host Bind-Mounts** | Leave `/mnt/adb` and `/mnt/host-bin` alone | Those are live host directories mounted for emergencies; accidental edits can break boot. |
+| **Mount Checks** | Grep `/proc/mounts` | Toybox `mountpoint -q` gets confused by same-filesystem bind mounts and stacks duplicates. |
 
 ---
 
-## 4. PLATFORM CHILD TAB DIRECTORY
+## Pages in This Section
 
-To inspect or modify specific low-level subsystems, navigate to the dedicated child tabs:
-
-1. **[00_PLATFORM/Hardware_Power](Hardware_Power.md)**  
-   *Scope:* XL4015 calibration, BMS sleep-lockout recovery jumpering, passive heatsink convective chimney design, and mechanical chassis grounding.  
-2. **[00_PLATFORM/Host_Recovery](Host_Recovery.md)**  
-   *Scope:* MTK Helio P70 BootROM unbricking via `mtkclient`, Magisk root database SQLite policy injection, multi-workstation `adb_keys` pairing, and unified `00_server_init.sh` boot orchestration.  
-3. **[00_PLATFORM/Chroot_Engine](Chroot_Engine.md)**  
-   *Scope:* Master mount namespace script (`chroot-debian.sh`), 9 virtual filesystem bindings, SUID enforcement, OpenSSH setup, and surgical `ctl.stop` memory reclaim.  
-4. **[00_PLATFORM/Runtime_Essentials](Runtime_Essentials.md)**  
-   *Scope:* Pre-compiled Node.js 24 LTS and Python 3.11 runtimes, PEP 668 virtualenv standards, `runit` supervisor configuration, and UFS flash RAM caching.
+1. **[Power & Thermals](Hardware_Power.md)** - Software charge capping vs. dummy battery DC conversion, cooling, and backfeed notes.
+2. **[Host Recovery & Root](Host_Recovery.md)** - MediaTek BROM flashing with `mtkclient`, Magisk headless root settings, ADB keys, and `00_server_init.sh`.
+3. **[Chroot Setup](Chroot_Engine.md)** - The `chroot-debian.sh` mount script, 9 mounts, `suid` remount, `aid_inet`, OpenSSH, and stopping the Android UI.
+4. **[Runtimes & runit](Runtime_Essentials.md)** - Node.js 24 LTS, Python 3.11 virtualenvs, `runit` supervision, and RAM-capped logging.

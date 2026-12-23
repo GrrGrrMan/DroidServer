@@ -1,12 +1,8 @@
-# Fastfetch CLI (`04_fastfetch`)
+# Fastfetch (`04_fastfetch`)
 
-> **Role:** High-speed system telemetry and hardware inspection CLI.  
-> **Lifecycle:** Upstream pre-compiled ARM64 deb package.  
-> **Interactive Hook:** Invoked automatically in `~/.bashrc` on interactive SSH login.
+Small system-info tool printed when you open an interactive SSH session (configured in `~/.bashrc`).
 
----
+## Notes
 
-## 1. OPERATIONAL NOTES
-
-* Downloads are staged strictly in RAM tmpfs (`/tmp`) during installation to prevent NAND flash wear.
-* Fastfetch reads battery voltage and thermals directly from Linux kernel sysfs (`/sys/class/power_supply` and `/sys/class/thermal`).
+* Debian 12 doesn't package `fastfetch`, so the installer grabs the ARM64 `.deb` into `/tmp` (RAM tmpfs), installs it, and deletes it.
+* Voltage and temperature readings come straight from kernel sysfs (`/sys/class/power_supply` and `/sys/class/thermal`).

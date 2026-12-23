@@ -1,20 +1,19 @@
-# Self-Healing Network Watchdog (`01_net_watchdog`)
+# Network Watchdog (`01_net_watchdog`)
 
-> **Role:** Continuous Layer 3 keepalive and routing table recovery daemon.  
-> **Lifecycle:** Supervised by `runit` (`/etc/service/net-watchdog`).  
-> **Log Buffer:** `/dev/shm/svlog/net-watchdog/current` (512 KB × 2 cap via `svlogd` in RAM tmpfs).
+Simple loop that checks whether the Wi-Fi gateway still responds to ping and kicks the interface/route back into place if it drops.
 
----
+* **Supervisor:** `runit` (`/etc/service/net-watchdog`)
+* **Logs:** `/dev/shm/svlog/net-watchdog/current` (512 KB x 2 cap in RAM)
 
-## 1. OPERATIONAL SPECIFICATION
+## How It Works
 
-* **Monitored Interface:** `wlan0`
-* **Gateway Target:** Discovered at startup from Android routing tables (`ip route show table all`) and DHCP properties (`getprop dhcp.wlan0.gateway`), then **cached in memory** (re-queried only if `ping` fails—cutting healthy-loop forks from 9 to 2 every 45 seconds).
-* **Dependencies:** `iputils-ping` (Mandatory; missing binary trips false-positive exit code 127).
-* **Logging Architecture:** **Edge-Triggered (State-Aware)**. Logs strictly on transition states (`OK -> DOWN` and `DOWN -> OK`) to prevent memory/log saturation in RAM `tmpfs` during persistent router outages.
-* **Failure Actions (Self-Healing):**
-  1. Executes a secondary confirmation check after 3 seconds to avoid reacting to temporary Wi-Fi jitter.
-  2. Re-asserts interface link state: `ip link set wlan0 up`
-  3. Re-pins the discovered default route into routing `table main`: `ip route replace default via $GW dev wlan0 table main`
-  4. Restores policy routing rule: `ip rule add from all lookup main pref 30000`
-  5. Backs off for 300 seconds if underlying binaries are absent.
+* **Interface:** `wlan0`
+* **Gateway lookup:** Reads the default gateway from `ip route show table all` at startup (falling back to `192.168.1.1`) and caches it in memory. It only re-queries the routing table if a ping fails, keeping idle forks low.
+* **Interval:** Pings once every 45 seconds.
+* **Dependency:** Needs `iputils-ping` (if `ping` disappears and returns exit 127, it logs once and sleeps 5 minutes).
+* **Quiet logs:** Only logs state transitions (up -> down, down -> up) so a dead router doesn't spam RAM logs.
+* **Recovery steps on failure:**
+  1. Waits 3 seconds and tries again to ignore quick Wi-Fi blips.
+  2. Brings `wlan0` up (`ip link set wlan0 up`).
+  3. Re-enables MediaTek CAM power mode if `/proc/net/wlan/setCAM` is writable.
+  4. Re-pins the default route in `table main` and adds the `pref 30000` rule.

@@ -1,14 +1,13 @@
-# Documentation Portal (`05_docs_portal`)
+# Docs Portal (`05_docs_portal`)
 
-> **Role:** Docsify single-page documentation server served on port `:8080`.  
-> **Lifecycle:** Supervised by `runit` (`/etc/service/docs`, privilege-dropped to `oppo` via `chpst`).  
-> **Log Buffer:** `/dev/shm/svlog/docs/current` (512 KB × 2 cap via `svlogd -tt` in RAM tmpfs).
+Serves the local Docsify documentation site on port `:8080` using Python's built-in HTTP server.
 
----
+* **Supervisor:** `runit` (`/etc/service/docs`, runs as `oppo` via `chpst`)
+* **Logs:** `/dev/shm/svlog/docs/current` (512 KB x 2 cap via `svlogd -tt` in RAM)
 
-## 1. OPERATIONAL SPECIFICATION
+## Details
 
-* **Listening Port:** `TCP :8080`
-* **Webroot:** `/var/www/docs/`
-* **Runtime Command:** `/usr/bin/python3 -m http.server 8080 --directory /var/www/docs`
-* **Sync Workflow:** Run `./workstation/sync_docs.ps1` from your workstation.
+* **Port:** `TCP :8080`
+* **Directory:** `/var/www/docs/`
+* **Command:** `/usr/bin/python3 -m http.server 8080 --directory /var/www/docs`
+* **Update docs:** Run `./workstation/sync_docs.ps1` from your workstation.

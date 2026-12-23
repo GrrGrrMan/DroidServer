@@ -48,7 +48,7 @@ To prevent web Markdown renderers (such as Google AI Studio Playground) from suf
    $$\text{Outer Ticks} = \max(\text{Inner Ticks}) + 1$$
    * Standard code snippets (no inner fences): **3 backticks** (` ``` `).
    * Documents or patches containing standard code: **4 backticks** (` ```` `).
-   * Meta-documentation explaining 4-tick blocks: **5 backticks** (` ```` ` ````).
+   * Meta-documentation explaining 4-tick blocks: **5 backticks** (one more than the 4-tick blocks inside).
 2. **Schema Sanitization:**  
    When illustrating patch schemas inside documentation, use standard 3 backticks or indented blocks so that the parent document can always be safely transmitted in 4 backticks.
 
@@ -59,13 +59,13 @@ To prevent web Markdown renderers (such as Google AI Studio Playground) from suf
 To prevent string escaping collisions, shell syntax errors, and newline mangling:
 
 1. **Windows PowerShell (The Universal Heredoc Mandate):**  
-   Even for single-line commands (e.g. `pm2 save`, `uptime`), AI assistants MUST NEVER generate inline double-quoted commands (`adb shell "su -c '...'"`). Windows PowerShell evaluates parentheses as subexpressions, expands variables, and corrupts nested single quotes.
+   Even for single-line commands (e.g. `sv status /etc/service/*`, `uptime`), AI assistants MUST NEVER generate inline double-quoted commands (`adb shell "su -c '...'"`). Windows PowerShell evaluates parentheses as subexpressions, expands variables, and corrupts nested single quotes.
    
    **ALL** commands targeting remote shells over ADB or SSH from PowerShell MUST use literal single-quoted heredoc blocks without exception:
    ```powershell
    @'
    # Pure Linux syntax here. No escaping of quotes (") or variables ($) required.
-   /data/local/bin/chroot-debian.sh "su - oppo -c 'pm2 save'"
+   /data/local/bin/chroot-debian.sh "sv status /etc/service/*"
    '@ | adb -s 192.168.1.35:5555 shell su
    ```
    * Never use nested double quotes (`"su -c '...'"`).  

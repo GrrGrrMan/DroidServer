@@ -1,77 +1,61 @@
-# Docs_Portal (Sub-Tab: 01_SERVICES)
+# Docs Portal
 
-> **Scope:** Client-side Docsify single-page documentation engine served via lightweight HTTP server with dynamic workload overlay, real-time search, Prism syntax highlighting, and 1-click code copying.  
-> **Port / Endpoint:** Local `TCP :8080` | Out-of-Band: `https://grrgrrman.github.io/DroidServer/` | Local Health Check: `curl -sI http://127.0.0.1:8080 | head -n 1`  
-> **Lifecycle Supervisor:** `runit` (`chpst -u oppo` via `/etc/service/docs`)
+A static Docsify site served over Python's built-in HTTP server on port `:8080`, combining the public docs with your local workload runbooks in one sidebar.
+
+* **Local URL:** `http://<device-ip>:8080` (or `http://oppo-server:8080` over Tailscale)
+* **Public mirror:** `https://grrgrrman.github.io/DroidServer/`
+* **Health check:** `curl -sI http://127.0.0.1:8080 | head -n 1`
+* **Supervisor:** `runit` (`/etc/service/docs`, runs as `oppo` via `chpst`)
 
 ---
 
-## 1. LIFECYCLE (OPERATIONS)
+## Common Commands
 
-Supervised via `runit` and privilege-dropped to `oppo` (UID 1000) using `chpst`. Standard output and error logs stream through `svlogd -tt` exclusively to RAM (`/dev/shm/svlog/docs/`) with a 1 MB ceiling to eliminate write wear on soldered UFS flash.
-
-### Start Daemon
+Logs go straight to RAM (`/dev/shm/svlog/docs/`) via `svlogd -tt`, capped at 1 MB.
 
 **`[Debian:oppo$]`**
 ```bash
+# Start / stop / restart
 sudo sv up /etc/service/docs
-```
-
-### Stop Daemon
-
-**`[Debian:oppo$]`**
-```bash
 sudo sv down /etc/service/docs
-```
-
-### Restart Daemon
-
-**`[Debian:oppo$]`**
-```bash
 sudo sv restart /etc/service/docs
-```
 
-### View Live Access & Error Logs (RAM Buffer)
-
-**`[Debian:oppo$]`**
-```bash
+# Follow logs
 tail -n 50 -f /dev/shm/svlog/docs/current
 ```
 
 ---
 
-## 2. CONFIGURATION & PATHS
+## Paths
 
-| Component | Absolute Path (Inside Chroot) | Description |
+| Item | Path (Inside Chroot) | Notes |
 | :--- | :--- | :--- |
-| **Webroot Directory** | `/var/www/docs/` | Public platform docs and dynamic workload runbooks (`apps/`) |
-| **SPA Entrypoint** | `/var/www/docs/index.html` | Docsify v4 core configuration and plugin loader |
-| **Sidebar Hierarchy** | `/var/www/docs/_sidebar.md` | Navigation tree structure (merged platform + app overlay) |
-| **Volatile Logs** | `/dev/shm/svlog/docs/current` | Combined stdout/stderr HTTP logs capped at 512 KB × 2 in RAM tmpfs |
-| **Runit Definition** | `/etc/sv/docs/run` | Tracked workload startup definition (`workloads/05_docs_portal`) |
+| **Webroot** | `/var/www/docs/` | Public docs plus merged workload docs under `apps/` |
+| **Entrypoint** | `/var/www/docs/index.html` | Docsify config and theme/plugins |
+| **Sidebar** | `/var/www/docs/_sidebar.md` | Combined navigation menu |
+| **RAM Logs** | `/dev/shm/svlog/docs/current` | HTTP request/error logs (512 KB x 2 max) |
+| **Service dir** | `/etc/sv/docs/run` | Installed by `workloads/05_docs_portal` |
 
 ---
 
-## 3. OPERATOR DEPLOYMENT WORKFLOW
+## Updating the Docs
 
-Docsify is a 100% client-side SPA. There is **no build step**, **no compiler**, and **no server restart** needed when updating documentation.
+There's no build step and no restart needed—Docsify renders markdown right in the browser. From your workstation:
 
-### From Workstation Terminal:
-
+**`[Workstation:PS>]`**
 ```powershell
 powershell -ExecutionPolicy Bypass -File ./workstation/sync_docs.ps1
 ```
-*(Or in VS Code: press `Ctrl+Shift+B` and select `Phone: Sync Documentation Portal (SCP)`)*
 
-Once SCP finishes transferring files, open `http://192.168.1.35:8080` in your browser. Both platform docs and workload runbooks render live in a single unified sidebar.
+(Or press `Ctrl+Shift+B` in VS Code and pick `Phone: Sync Documentation Portal (SCP)`.)
 
 ---
 
-## 4. TRIAGE & FAILURE MODES
+## Common Problems
 
-| Symptom | Probable Root Cause | Resolution Protocol |
+| Symptom | Likely Cause | Fix |
 | :--- | :--- | :--- |
-| **`Connection refused` on `:8080`** | `docs` crashed or `runsvdir` isn't running. | 1. Check service status: `/data/local/bin/chroot-debian.sh "sv status /etc/service/docs"`.<br>2. Inspect RAM logs: `cat /dev/shm/svlog/docs/current`.<br>3. Restart via `sudo sv restart /etc/service/docs`. |
-| **Blank white screen in browser** | A file linked in `_sidebar.md` is 0 bytes or missing. | Ensure all `.md` files have at least a minimal title or status stub. Verify browser console (`F12`) for 404 paths. |
-| **Sidebar navigation missing** | `_sidebar.md` is missing or `loadSidebar: true` disabled. | Verify `_sidebar.md` exists in `/var/www/docs/`. Check `index.html` configuration. |
-| **`SCP: Permission denied` during sync** | `/var/www/docs` ownership reverted to root. | Reset userland ownership: `/data/local/bin/chroot-debian.sh "chown -R oppo:oppo /var/www/docs"`. |
+| **`Connection refused` on `:8080`** | `docs` stopped or `runsvdir` isn't running. | Check `sv status /etc/service/docs` and `cat /dev/shm/svlog/docs/current`, then run `sudo sv restart /etc/service/docs`. |
+| **Blank white page** | A file linked in `_sidebar.md` is missing or empty. | Open browser devtools (`F12`) to spot the 404 and make sure the `.md` file exists and isn't 0 bytes. |
+| **Missing sidebar** | `_sidebar.md` missing or `loadSidebar: true` removed. | Confirm `/var/www/docs/_sidebar.md` exists and check `index.html`. |
+| **`SCP: Permission denied` on sync** | `/var/www/docs` ended up owned by root. | Fix ownership with `/data/local/bin/chroot-debian.sh "chown -R oppo:oppo /var/www/docs"`. |
