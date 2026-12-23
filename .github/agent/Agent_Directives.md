@@ -58,7 +58,7 @@ Debian runs in a native chroot on Android 11's kernel (`4.14.186+`):
 * `chroot-debian.sh` handles single-arg commands via `bash -c "$1"` and multi-arg commands directly.
 * `/data` must stay mounted with `suid` (`mount -o remount,suid /data`) for `sudo` to work.
 * Non-root user `oppo` must stay in Android group `aid_inet` (GID 3003) to open network sockets.
-* Tailscale must run with `--tun=userspace-networking` to avoid Android `netd` `SO_MARK` routing collisions.
+* Tailscale must run with `--tun=userspace-networking` (avoids Android `netd` `SO_MARK` collisions) and `TS_DEBUG_DISABLE_UDP_GSO=true` (prevents ~5 KB/s outbound UDP GSO stalls on the Android `4.14` Wi-Fi stack).
 
 ### 9. Flash Wear & Slab Hygiene (UFS 2.1)
 Storage is soldered and non-replaceable:

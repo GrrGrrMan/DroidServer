@@ -32,11 +32,13 @@ tail -n 50 -f /dev/shm/svlog/tailscaled/current
 
 ### Why `--tun=userspace-networking` Is Required
 
-Don't remove `--tun=userspace-networking`. In normal kernel TUN mode, Tailscale sets packet routing marks (`SO_MARK`) that clash with Android `netd`'s policy routing rules, which immediately breaks outbound traffic with `connect: network is unreachable`.
+Keep both `--tun=userspace-networking` and `TS_DEBUG_DISABLE_UDP_GSO=true`:
+* **`--tun=userspace-networking`:** In kernel TUN mode, Tailscale sets routing marks (`SO_MARK`) that clash with Android `netd`'s policy routing rules, breaking outbound traffic with `connect: network is unreachable`.
+* **`TS_DEBUG_DISABLE_UDP_GSO=true`:** On the Android `4.14` Wi-Fi stack, send-side UDP GSO (`UDP_SEGMENT`) stalls outbound Tailscale transfers down to ~5 KB/s (~27-33s for 145 KB). Disabling it brings throughput back to normal (~0.15s).
 
 ```sh
 #!/bin/sh
-exec /usr/sbin/tailscaled --tun=userspace-networking --state=/var/lib/tailscale/tailscaled.state --socket=/run/tailscale/tailscaled.sock 2>&1
+exec /usr/bin/env TS_DEBUG_DISABLE_UDP_GSO=true /usr/sbin/tailscaled --tun=userspace-networking --state=/var/lib/tailscale/tailscaled.state --socket=/run/tailscale/tailscaled.sock 2>&1
 ```
 
 ## Using It
@@ -68,6 +70,7 @@ sudo tailscale serve --bg 8080
 | **`connect: network is unreachable`** | Started without `--tun=userspace-networking`, colliding with Android `netd` routing marks. | Check `/etc/sv/tailscaled/run`, redeploy `06_tailscale`, and restart it. |
 | **`failed to connect to local tailscaled`** | Daemon isn't running or `/run/tailscale/tailscaled.sock` is missing. | Check `sudo sv status /etc/service/tailscaled`, look at `/dev/shm/svlog/tailscaled/current`, and verify `/run/tailscale` exists. |
 | **Shows Offline after a soft-restart** | `runsvdir` wasn't started back up. | Run `sudo /usr/local/bin/start-runit.sh` and check `sudo sv status /etc/service/tailscaled`. |
+| **Tiny requests fast, downloads crawl at ~5 KB/s** | Send-side UDP GSO stalling outbound packets on the Android `4.14` Wi-Fi stack. | Make sure `/etc/sv/tailscaled/run` includes `TS_DEBUG_DISABLE_UDP_GSO=true`, redeploy `06_tailscale`, and confirm `envknob: TS_DEBUG_DISABLE_UDP_GSO="true"` in `/dev/shm/svlog/tailscaled/current`. |
 
 ## Removing Tailscale
 

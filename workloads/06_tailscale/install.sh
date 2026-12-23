@@ -16,4 +16,4 @@ fi
 mkdir -p /var/lib/tailscale /run/tailscale
 chmod 0755 /run/tailscale
 
-register_runit_service "tailscaled" "root" "/usr/sbin/tailscaled --tun=userspace-networking --state=/var/lib/tailscale/tailscaled.state --socket=/run/tailscale/tailscaled.sock"
+register_runit_service "tailscaled" "root" "/usr/bin/env TS_DEBUG_DISABLE_UDP_GSO=true /usr/sbin/tailscaled --tun=userspace-networking --state=/var/lib/tailscale/tailscaled.state --socket=/run/tailscale/tailscaled.sock"
