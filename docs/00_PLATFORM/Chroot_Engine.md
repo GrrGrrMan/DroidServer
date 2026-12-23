@@ -2,8 +2,6 @@
 
 Debian 12 (Bookworm) runs in a normal Linux chroot directly on the phone's Android `4.14.186+` kernel. There's no VM and no PRoot translation layer—just a rootfs under `/data/local/debian/` with the right kernel filesystems mounted in.
 
----
-
 ## 1. The 9 Mounts
 
 ```text
@@ -20,8 +18,6 @@ Debian 12 (Bookworm) runs in a normal Linux chroot directly on the phone's Andro
 ```
 
 Total expected active mounts: **9**.
-
----
 
 ## 2. Chroot Launcher Script (`chroot-debian.sh`)
 
@@ -107,8 +103,6 @@ else
 fi
 ```
 
----
-
 ## 3. Non-Root User & Network Access (`aid_inet`)
 
 Android kernels only let processes in specific group IDs open network sockets. A regular Linux user needs to be in `aid_inet` (GID `3003`) to reach the network without root, and `aid_net_raw` (`3004`) for raw sockets like `ping`.
@@ -128,16 +122,12 @@ echo "oppo ALL=(ALL) NOPASSWD:ALL" > /etc/sudoers.d/oppo
 chmod 0440 /etc/sudoers.d/oppo
 ```
 
----
-
 ## 4. SSH Access
 
 * **Hostname:** `oppo`
 * **LAN IP & Port:** `192.168.1.35:22`
 * **Normal SSH:** `oppo@192.168.1.35`
 * **Tailscale SSH:** `oppo@oppo-server`
-
----
 
 ## 5. Keeping Writes Off the Flash Storage
 
@@ -147,8 +137,6 @@ Because the UFS 2.1 chip is soldered to the board, anything noisy goes into RAM 
 2. **`/run` (tmpfs):** SSH runtime files, `resolv.conf`, Tailscale socket (`/run/tailscale/tailscaled.sock`).
 3. **`/tmp` (256 MB tmpfs):** Temp downloads, `.deb` staging, lockfiles.
 4. **Log rotation:** `runit`'s `svlogd` writes to `/dev/shm/svlog/<service>/` with a hard cap of **512 KB x 2 files (1 MB max)** per service.
-
----
 
 ## 6. Startup on Cold Boot
 
@@ -160,8 +148,6 @@ Because the UFS 2.1 chip is soldered to the board, anything noisy goes into RAM 
 4. Stops `zygote`, `zygote_secondary`, `surfaceflinger`, and `audioserver` using `ctl.stop` to free ~3.5 GB of RAM while leaving `netd` running.
 
 (Don't run the blunt Android `stop` command—in Android 11 that kills `netd` too.)
-
----
 
 ## 7. Common Problems
 

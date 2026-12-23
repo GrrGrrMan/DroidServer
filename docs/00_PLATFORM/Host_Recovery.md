@@ -2,8 +2,6 @@
 
 This page covers the Android side of the phone: unbricking through MediaTek BootROM if something breaks, keeping Magisk from waiting on a dead screen, trusting your PC's ADB key permanently, and the boot script that brings everything up.
 
----
-
 ## 1. Unbricking via MediaTek BROM
 
 If Android bootloops, shows Red State, or won't come up at all, the MT6771 BootROM (BROM) lets you read and flash partitions straight from hardware—even with a broken OS.
@@ -46,8 +44,6 @@ python mtk w seccfg seccfg.bin
 python mtk reset
 ```
 
----
-
 ## 2. Headless Magisk Settings
 
 With no working screen, Magisk cannot ask for permission on-screen—if it tries, `su` just hangs. Set it to auto-grant UID `2000` (`shell`) and turn off toast/log spam (which also breaks once Zygote is stopped).
@@ -59,8 +55,6 @@ magisk --sqlite "INSERT OR REPLACE INTO settings (key,value) VALUES ('su_access'
 magisk --sqlite "INSERT OR REPLACE INTO settings (key,value) VALUES ('su_notification',0);"
 magisk --sqlite "INSERT OR REPLACE INTO policies (uid,policy,until,logging,notification) VALUES (2000,2,0,0,0);"
 ```
-
----
 
 ## 3. Permanent Workstation ADB Key (`adb_keys`)
 
@@ -79,8 +73,6 @@ chmod 640 /data/misc/adb/adb_keys
 rm -f /data/local/tmp/workstation_key.pub
 '@ | adb -s 192.168.1.35:5555 shell su
 ```
-
----
 
 ## 4. Boot Script (`service.d/00_server_init.sh`)
 
@@ -163,8 +155,6 @@ setprop ctl.stop surfaceflinger
 setprop ctl.stop audioserver
 ```
 
----
-
 ## 5. System Info (`fastfetch`)
 
 Debian 12 doesn't ship `fastfetch` in apt, so the ARM64 `.deb` gets downloaded into RAM (`/tmp`) instead of hitting flash storage. This is also automated in `workloads/04_fastfetch/install.sh`:
@@ -174,8 +164,6 @@ curl -sL https://github.com/fastfetch-cli/fastfetch/releases/latest/download/fas
 sudo apt install -y /tmp/fastfetch.deb
 rm -f /tmp/fastfetch.deb
 ```
-
----
 
 ## 6. Common Problems
 

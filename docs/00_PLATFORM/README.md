@@ -2,8 +2,6 @@
 
 This section covers the four lower layers that make the phone act like a reliable little Linux box: power, Android host recovery, the Debian chroot, and the core runtimes. App-level services sit on top of this and shouldn't need to touch anything down here.
 
----
-
 ## How the Layers Stack Up
 
 ```text
@@ -27,8 +25,6 @@ This section covers the four lower layers that make the phone act like a reliabl
 +-------------------------------------------------------------------------+
 ```
 
----
-
 ## Quick Telemetry Check
 
 Run the health check script from your workstation (or press `Ctrl+Shift+B` in VS Code):
@@ -49,8 +45,6 @@ powershell -ExecutionPolicy Bypass -File ./workstation/healthcheck.ps1
 | **Default Gateway** | Pinned in `table main` | Keeps routing working after Android UI shuts down |
 | **Netd** | `running` | Native network manager is still alive |
 
----
-
 ## Things Worth Noting
 
 | Area | Rule / Limit | Why |
@@ -63,8 +57,6 @@ powershell -ExecutionPolicy Bypass -File ./workstation/healthcheck.ps1
 | **Flash Wear** | Keep temp writes in RAM | Soldered UFS 2.1 flash can't be replaced, so caches, sockets, and logs belong in `/dev/shm`, `/run`, and `/tmp`. |
 | **Host Bind-Mounts** | Leave `/mnt/adb` and `/mnt/host-bin` alone | Those are live host directories mounted for emergencies; accidental edits can break boot. |
 | **Mount Checks** | Grep `/proc/mounts` | Toybox `mountpoint -q` gets confused by same-filesystem bind mounts and stacks duplicates. |
-
----
 
 ## Pages in This Section
 

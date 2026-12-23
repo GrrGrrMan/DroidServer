@@ -10,8 +10,6 @@
 
 Turn an old or screen-cracked Android phone into a quiet, low-power ARM64 Linux server running native Debian 12 (Bookworm) straight on the phone's kernel. No VM overhead, no bloated emulation layer, and no constant writes wearing out the internal flash.
 
----
-
 ## How It Works
 
 * **Native chroot, not a VM:** Debian runs directly on top of the Android Linux kernel. You get bare-metal speed without PRoot or emulator penalties.
@@ -19,8 +17,6 @@ Turn an old or screen-cracked Android phone into a quiet, low-power ARM64 Linux 
 * **Logs and caches live in RAM:** Phone flash memory is soldered down and can't be swapped out, so `pip`/`npm` caches, `.pyc` files, sockets, and daemon logs all go to tmpfs (`/dev/shm`, `/run`, `/tmp`).
 * **Two power options:** Either keep the battery and cap charging around 60%-70% in software, or remove the cell entirely and feed the BMS board regulated DC power (about 4.0 V).
 * **Out-of-band backup access:** Wireless ADB stays open on port `5555`, so you can still get into the host even if container SSH breaks.
-
----
 
 ## Reference Build (Oppo A91)
 
@@ -34,8 +30,6 @@ Turn an old or screen-cracked Android phone into a quiet, low-power ARM64 Linux 
 | **Userland** | Debian 12 (Bookworm) ARM64 | 9 standard bind/virtual mounts |
 | **Remote Access** | Tailscale | Passwordless SSH from outside the LAN |
 
----
-
 ## Documentation
 
 * **[Overview](docs/README.md):** Specs, quick health check, and ground rules.
@@ -44,8 +38,6 @@ Turn an old or screen-cracked Android phone into a quiet, low-power ARM64 Linux 
 * **[Oppo A91 Hardware Notes](docs/hardware/oppo_a91.md):** Specific wiring, voltage calibration, BMS wake-up trick, and BROM flashing notes.
 * **[Chroot Setup](docs/00_PLATFORM/Chroot_Engine.md):** Mount script, `suid` flags, OpenSSH, and stopping the Android UI.
 * **[Services](docs/01_SERVICES/README.md):** `runit` services (Tailscale, Chrony, network watchdog, docs portal) and what this setup isn't meant for.
-
----
 
 ## Workstation Scripts (VS Code / PowerShell)
 
@@ -70,8 +62,6 @@ powershell -ExecutionPolicy Bypass -File ./workstation/deploy_workload.ps1
 # Sync the docs portal (merges local workload docs automatically):
 powershell -ExecutionPolicy Bypass -File ./workstation/sync_docs.ps1
 ```
-
----
 
 ## Endpoints
 

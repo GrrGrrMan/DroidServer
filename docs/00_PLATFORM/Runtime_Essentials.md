@@ -2,8 +2,6 @@
 
 There's no `systemd` inside an Android chroot, so background services run under `runit` (`runsvdir` + `svlogd`). Everything else is standard Debian 12 packages with caches pointed at RAM tmpfs.
 
----
-
 ## What's Installed
 
 | Tool | Path | Source / Version | Flash / RAM Note |
@@ -15,8 +13,6 @@ There's no `systemd` inside an Android chroot, so background services run under 
 | **pip** | `/usr/bin/pip3` | Debian 12 (PEP 668) | Cache in `/dev/shm/.cache/pip` |
 | **CLI tools** | `sqlite3`, `jq`, `htop`, `tmux`, `ncdu`, `ping` | Debian 12 (`workloads/00_base`) | Listed in `packages.apt`; apt cache cleaned after install |
 | **fastfetch** | `/usr/bin/fastfetch` | Upstream ARM64 `.deb` (`workloads/04_fastfetch`) | Downloaded via `/tmp` tmpfs |
-
----
 
 ## Node.js 24 LTS (NodeSource)
 
@@ -47,8 +43,6 @@ rm -rf ~/.npm
 npm config get cache
 # Expect: /dev/shm/.npm
 ```
-
----
 
 ## Python 3.11 (PEP 668 / Virtualenvs)
 
@@ -86,8 +80,6 @@ source /var/lib/[service_name]/venv/bin/activate
 pip install -r requirements.txt
 ```
 
----
-
 ## Process Supervision with `runit`
 
 Because `systemd` isn't PID 1 here, services are managed with `runit`. It's tiny (~7.6 MB total RSS across the supervisor and loggers—much lighter than PM2/Node—and avoids constant `/proc` polling).
@@ -124,8 +116,6 @@ tail -n 50 -f /dev/shm/svlog/[service_name]/current
 /data/local/bin/chroot-debian.sh "/usr/local/bin/start-runit.sh"
 ```
 
----
-
 ## Fastfetch
 
 Not in Debian 12's apt repos, so stage the ARM64 `.deb` in RAM (`/tmp`) and clean it up after installing:
@@ -135,8 +125,6 @@ curl -sL https://github.com/fastfetch-cli/fastfetch/releases/latest/download/fas
 sudo apt install -y /tmp/fastfetch.deb
 rm -f /tmp/fastfetch.deb
 ```
-
----
 
 ## Common Problems
 

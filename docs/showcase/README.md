@@ -8,8 +8,6 @@ Random builds, uptime milestones, and odd jobs that ended up being handled by a 
 | **83+ Days Uptime** | Bare Oppo A91 board idling at ~857 MiB / 7.5 GiB RAM on a 4.0V buck converter | [Oppo A91 Notes](../hardware/oppo_a91.md) |
 | **Self-Hosted Docs** | This Docsify site served by `runit` (~7.6 MB supervisor footprint) with logs in RAM | [Docs Portal](../01_SERVICES/Docs_Portal.md) |
 
----
-
 ## 2026-12-23 -- Unbricking a Chromebook Over USB OTG
 
 Yes, the photo looks like a prop from a low-budget thriller: open phone chassis, Kapton tape, loose jumper wires, and a glowing red `4.0` readout sitting on a kitchen tablecloth. In reality, it's just a simple bench setup that saved a bricked laptop.
@@ -29,8 +27,6 @@ At the time this was taken, the phone had been up for 83+ days on a 3.98V buck r
 
 *Related: [Hardware Power](../00_PLATFORM/Hardware_Power.md) | [Chroot Setup](../00_PLATFORM/Chroot_Engine.md)*
 
----
-
 ## 2026-12-23 -- Nearly 84 Days Up, ~857 MiB RAM Used
 
 After stopping the Android UI stack and keeping background services on `runit`, the whole Debian 12 userland sits around **857 MiB / 7.50 GiB RAM (11%)**, `0 B` swap used, and ~1% CPU at idle.
@@ -40,8 +36,6 @@ Ignore the `Battery: 1%` readout—that's normal on a dummy battery board with n
 ![fastfetch output showing 83 days uptime and 856.95 MiB / 7.50 GiB memory used](assets/fastfetch_ram_uptime.png)
 
 *Related: [Chroot Setup](../00_PLATFORM/Chroot_Engine.md) | [Runtimes & runit](../00_PLATFORM/Runtime_Essentials.md)*
-
----
 
 ## 2026-12-23 -- Hosting Its Own Docs Portal
 

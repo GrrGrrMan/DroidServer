@@ -3,8 +3,6 @@
 > **Role:** Operating rules, hardware guardrails, and output conventions for AI assistants working in this repo.
 > **Session Setup:** Feed this file alongside `docs/README.md` when starting a new session.
 
----
-
 ## 1. Core Operating Rules
 
 > **Formatting & Workflow Reference:** See `.github/agent/AI_Studio_Protocol.md` for delivery modes, backtick fencing, and shell execution rules.
@@ -104,8 +102,6 @@ Host scripts checking file existence before entering chroot must check host path
 * Write documentation plainly and casually—keep every real technical fact intact, but skip melodrama and corporate/aerospace jargon (no "blast radius" banners or over-the-top phrasing).
 * Do not use emojis anywhere in docs, commit notes, or generated artifacts. Use plain ASCII (`->`, `--`, `|`, etc.) instead.
 
----
-
 ## 2. Shell Target Matrix
 
 Label command blocks with the right target environment:
@@ -118,15 +114,11 @@ Label command blocks with the right target environment:
 | **`[Debian:oppo$]`** | Normal SSH userland | Standard GNU/Linux (`ssh oppo@192.168.1.35` or `ssh oppo@oppo-server`). Use `sudo` when needed. |
 | **`[Debian:root#]`** | Root shell inside chroot | Container admin commands (`ssh root@192.168.1.35` or `/data/local/bin/chroot-debian.sh`). |
 
----
-
 ## 3. Artifact Delivery
 
 * Wrap Markdown docs containing triple-backtick blocks in **four backticks** (Strict `N+1` rule). Never print standalone four-backtick lines inside a four-backtick block.
 * **Mode A (Full Artifact):** New files, full rewrites, or multi-block edits. Pure file contents only inside the fence.
 * **Mode B (Find-and-Replace):** Small targeted edits with plain 1-3 line anchors (no triple-backticks or markdown headers in the search anchor).
-
----
 
 ## 4. Quick Pre-Flight Check
 

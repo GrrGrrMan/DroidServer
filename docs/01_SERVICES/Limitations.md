@@ -2,8 +2,6 @@
 
 A repurposed phone running Debian inside an Android chroot is great for quiet, always-on background services, light APIs, dashboards, schedulers, and quick Linux jobs. It also has very real hardware and kernel limits. Knowing where the wall is saves a lot of debugging time.
 
----
-
 ## Things to Avoid
 
 | Workload | Why It Goes Badly Here |
@@ -15,8 +13,6 @@ A repurposed phone running Debian inside an Android chroot is great for quiet, a
 | **Sustained heavy CPU/GPU jobs** | Video transcoding, heavy compiling, large media indexing, and local AI inference quickly heat-soak a phone chassis and throttle down. Mobile GPUs also lack straightforward desktop-style Linux driver support in this setup. |
 | **Write-heavy databases & unbuffered logging** | Internal UFS/eMMC flash is soldered to the board. When it wears out, the phone is done. Avoid noisy apps writing nonstop to disk; push logs and scratch files to tmpfs (`/dev/shm`, `/run`, `/tmp`) whenever possible. |
 | **Interactive display prompts** | The OLED panel is dead. Anything expecting a local monitor, window popup, or touchscreen tap will just stall. |
-
----
 
 ## A Better Pattern for Heavy Tasks
 

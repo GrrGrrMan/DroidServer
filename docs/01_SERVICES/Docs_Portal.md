@@ -7,8 +7,6 @@ A static Docsify site served over Python's built-in HTTP server on port `:8080`,
 * **Health check:** `curl -sI http://127.0.0.1:8080 | head -n 1`
 * **Supervisor:** `runit` (`/etc/service/docs`, runs as `oppo` via `chpst`)
 
----
-
 ## Common Commands
 
 Logs go straight to RAM (`/dev/shm/svlog/docs/`) via `svlogd -tt`, capped at 1 MB.
@@ -24,8 +22,6 @@ sudo sv restart /etc/service/docs
 tail -n 50 -f /dev/shm/svlog/docs/current
 ```
 
----
-
 ## Paths
 
 | Item | Path (Inside Chroot) | Notes |
@@ -35,8 +31,6 @@ tail -n 50 -f /dev/shm/svlog/docs/current
 | **Sidebar** | `/var/www/docs/_sidebar.md` | Combined navigation menu |
 | **RAM Logs** | `/dev/shm/svlog/docs/current` | HTTP request/error logs (512 KB x 2 max) |
 | **Service dir** | `/etc/sv/docs/run` | Installed by `workloads/05_docs_portal` |
-
----
 
 ## Updating the Docs
 
@@ -48,8 +42,6 @@ powershell -ExecutionPolicy Bypass -File ./workstation/sync_docs.ps1
 ```
 
 (Or press `Ctrl+Shift+B` in VS Code and pick `Phone: Sync Documentation Portal (SCP)`.)
-
----
 
 ## Common Problems
 

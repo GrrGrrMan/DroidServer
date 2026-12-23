@@ -2,8 +2,6 @@
 
 Global specs, layout map, health check baseline, and the handful of rules worth remembering before poking at things.
 
----
-
 ## Current Setup
 
 | Component | Details |
@@ -18,8 +16,6 @@ Global specs, layout map, health check baseline, and the handful of rules worth 
 | **Hardware State** | No working display \| DC-powered dummy battery (3.93V - 4.00V DC) |
 | **Local IP** | `192.168.1.35` (DHCP reservation) \| Hostname: `oppo` |
 | **SSH** | `oppo@192.168.1.35:22` (passwordless `sudo`) \| Fallback: `root@192.168.1.35:22` |
-
----
 
 ## How the Docs Are Organized
 
@@ -48,8 +44,6 @@ DroidServer/
     └── Field Notes         <-- Real-world jobs and uptime snapshots
 ```
 
----
-
 ## Quick Health Check
 
 Run from your workstation (or press `Ctrl+Shift+B` in VS Code):
@@ -70,8 +64,6 @@ powershell -ExecutionPolicy Bypass -File ./workstation/healthcheck.ps1
 | **Mounts** | `9 of 9` | `proc`, `sys`, `dev`, `dev/pts`, `dev/shm`, `run`, `tmp`, `mnt/adb`, `mnt/host-bin` |
 | **Ports** | `5555`, `22`, `8080` (+ apps) | ADB (`:5555`), SSH (`:22`), Docs (`:8080`) |
 
----
-
 ## Shell Labels Used in These Docs
 
 * **`[Workstation:PS>]`** - PowerShell 7+ on Windows
@@ -79,8 +71,6 @@ powershell -ExecutionPolicy Bypass -File ./workstation/healthcheck.ps1
 * **`[Host:Android#]`** - Root shell on Android (`adb -s 192.168.1.35:5555 shell su`)
 * **`[Debian:oppo$]`** - Normal Debian shell (`ssh oppo@192.168.1.35` or `ssh oppo@oppo-server`)
 * **`[Debian:root#]`** - Root shell inside Debian
-
----
 
 ## Ground Rules
 

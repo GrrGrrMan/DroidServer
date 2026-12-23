@@ -6,8 +6,6 @@ Short one-line description of what this service does.
 * **Health check:** `curl -sI http://127.0.0.1:XXXX | head -n 1`
 * **Supervisor:** `runit` (`/etc/service/[service_name]`, registered via `register_runit_service` in `workloads/_lib/helpers.sh`; drop privileges with `chpst -u oppo` when root isn't needed)
 
----
-
 ## Common Commands
 
 **`[Debian:oppo$]`**
@@ -21,8 +19,6 @@ sudo sv restart /etc/service/[service_name]
 tail -n 50 -f /dev/shm/svlog/[service_name]/current
 ```
 
----
-
 ## Paths
 
 | Item | Path (Inside Chroot) | Notes |
@@ -33,8 +29,6 @@ tail -n 50 -f /dev/shm/svlog/[service_name]/current
 | **RAM Logs** | `/dev/shm/svlog/[service_name]/current` | Capped at 512 KB x 2 via `svlogd` |
 | **Service dir** | `/etc/sv/[service_name]/` | Symlinked into `/etc/service/` |
 
----
-
 ## Common Problems
 
 | Symptom | Likely Cause | Fix |
@@ -42,8 +36,6 @@ tail -n 50 -f /dev/shm/svlog/[service_name]/current
 | **Connection refused or hangs** | Crashed on start, out of RAM, or port already in use. | Check `free -m`, read `/dev/shm/svlog/[service_name]/current`, check `ss -tulpn \| grep :XXXX`, and restart. |
 | **High CPU (>90%)** | Stuck loop or retry storm after an upstream timeout. | Find it with `ps -eo pid,user,comm,%cpu --sort=-%cpu \| head -n 5`, run `sudo sv down /etc/service/[service_name]`, and check upstream connectivity. |
 | **`Permission denied` opening sockets** | User isn't in Android's `aid_inet` group. | Run `sudo usermod -aG aid_inet [user]` and restart the service. |
-
----
 
 ## Removal
 

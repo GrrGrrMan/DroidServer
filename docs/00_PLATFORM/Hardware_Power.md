@@ -2,8 +2,6 @@
 
 Running a phone plugged in 24/7 isn't great for a lithium pouch battery, so this setup supports two ways to power it safely, plus basic passive cooling notes.
 
----
-
 ## Two Ways to Power It
 
 ```text
@@ -25,8 +23,6 @@ Running a phone plugged in 24/7 isn't great for a lithium pouch battery, so this
 +---------------------------+             +---------------------------+
 ```
 
----
-
 ## Option 1: Software Charge Limiting (Battery Retained)
 
 If you want to leave the stock battery inside without opening the phone:
@@ -41,16 +37,12 @@ If you want to leave the stock battery inside without opening the phone:
   ```
 * If you don't want to script this yourself, the **ACC (Advanced Charging Controller)** Magisk/KernelSU module handles threshold cycling automatically.
 
----
-
 ## Option 2: Dummy Battery (Regulated DC)
 
 For a dedicated server build with the pouch cell removed:
 
 * Desolder the cell tabs from the stock battery protection board (BMS) and feed it a regulated **3.95V - 4.00V DC** from a buck converter.
 * Wiring details, voltage tuning, waking up a locked BMS board, and BROM recovery notes for the Oppo A91 live in **[Oppo A91 Hardware Notes](../hardware/oppo_a91.md)**.
-
----
 
 ## Cooling & Thermals
 
@@ -60,8 +52,6 @@ For a dedicated server build with the pouch cell removed:
    ```bash
    cat /sys/class/thermal/thermal_zone*/temp
    ```
-
----
 
 ## USB & Backfeed Notes
 

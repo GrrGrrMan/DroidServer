@@ -6,8 +6,6 @@ Mesh VPN and passwordless SSH so you can reach the phone from anywhere without o
 * **Health check:** `tailscale status && tailscale ip -4`
 * **Supervisor:** `runit` (`/etc/service/tailscaled`, from `workloads/06_tailscale`)
 
----
-
 ## Common Commands
 
 **`[Debian:oppo$]`**
@@ -20,8 +18,6 @@ sudo sv restart /etc/service/tailscaled
 # Follow logs (RAM buffer)
 tail -n 50 -f /dev/shm/svlog/tailscaled/current
 ```
-
----
 
 ## Paths & Important Flag
 
@@ -42,8 +38,6 @@ Don't remove `--tun=userspace-networking`. In normal kernel TUN mode, Tailscale 
 #!/bin/sh
 exec /usr/sbin/tailscaled --tun=userspace-networking --state=/var/lib/tailscale/tailscaled.state --socket=/run/tailscale/tailscaled.sock 2>&1
 ```
-
----
 
 ## Using It
 
@@ -67,8 +61,6 @@ sudo tailscale serve --bg 8080
 # Available on your tailnet via your MagicDNS hostname
 ```
 
----
-
 ## Common Problems
 
 | Symptom | Likely Cause | Fix |
@@ -76,8 +68,6 @@ sudo tailscale serve --bg 8080
 | **`connect: network is unreachable`** | Started without `--tun=userspace-networking`, colliding with Android `netd` routing marks. | Check `/etc/sv/tailscaled/run`, redeploy `06_tailscale`, and restart it. |
 | **`failed to connect to local tailscaled`** | Daemon isn't running or `/run/tailscale/tailscaled.sock` is missing. | Check `sudo sv status /etc/service/tailscaled`, look at `/dev/shm/svlog/tailscaled/current`, and verify `/run/tailscale` exists. |
 | **Shows Offline after a soft-restart** | `runsvdir` wasn't started back up. | Run `sudo /usr/local/bin/start-runit.sh` and check `sudo sv status /etc/service/tailscaled`. |
-
----
 
 ## Removing Tailscale
 

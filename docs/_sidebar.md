@@ -1,5 +1,5 @@
-* **Overview**
-  * [System Overview](README.md)
+* [Overview](README.md)
+* [Showcase](showcase/README.md)
 
 * **Platform**
   * [Architecture](00_PLATFORM/README.md)
@@ -17,6 +17,3 @@
 
 * **Hardware**
   * [Oppo A91 Notes](hardware/oppo_a91.md)
-
-* **Showcase**
-  * [Field Notes](showcase/README.md)

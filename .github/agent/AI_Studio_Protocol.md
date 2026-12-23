@@ -3,8 +3,6 @@
 > **Scope:** Project-agnostic operational contract for AI assistants (Google AI Studio, Claude, ChatGPT) working with human operators inside VS Code.  
 > **Portability:** Universal. Can be dropped into any software, embedded, or infrastructure repository.
 
----
-
 ## 1. THE WORKSPACE-FIRST & DOC-FINISHER CADENCE
 
 1. **The Workspace-First (IaC) Invariant:**  
@@ -17,8 +15,6 @@
 3. **The Finisher Rule:**  
    * Active engineering occurs in source files.  
    * Do not update documentation on every minor code tweak. Documentation updates are "Finishers" applied only when a milestone is verified operational.
-
----
 
 ## 2. ARTIFACT DELIVERY MODES
 
@@ -37,8 +33,6 @@ Used for small, localized updates, single bug fixes, or minor config adjustments
 4. **Clean Content Only:** Strictly the replacement lines (no diff markers, no conversational headers).
 5. **Fall Back to Mode A if Complex:** If an edit spans multiple blocks or nested code fences that risk breaking web UI renderers, deliver the complete file via **Mode A**.
 
----
-
 ## 3. UI RENDERING & PARSER SAFETY (THE STRICT N+1 INVARIANT)
 
 To prevent web Markdown renderers (such as Google AI Studio Playground) from suffering from parser inversion, broken code boxes, or swallowed text:
@@ -51,8 +45,6 @@ To prevent web Markdown renderers (such as Google AI Studio Playground) from suf
    * Meta-documentation explaining 4-tick blocks: **5 backticks** (one more than the 4-tick blocks inside).
 2. **Schema Sanitization:**  
    When illustrating patch schemas inside documentation, use standard 3 backticks or indented blocks so that the parent document can always be safely transmitted in 4 backticks.
-
----
 
 ## 4. CROSS-PLATFORM TERMINAL EXECUTION
 
@@ -84,8 +76,6 @@ To prevent string escaping collisions, shell syntax errors, and newline mangling
 
 5. **CRLF Line-Ending Sanitization:**  
    All deployment scripts targeting Linux hosts from Windows workstations must explicitly sanitize carriage returns (`sed -i 's/\r$//'` or `dos2unix`) before marking files executable.
-
----
 
 ## 5. CONTEXT WINDOW & TOKEN BUDGET HYGIENE
 
