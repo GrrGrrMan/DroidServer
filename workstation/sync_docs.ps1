@@ -2,6 +2,42 @@ param (
   [string]$Target = "all"
 )
 
+$ErrorActionPreference = "Stop"
+
+function Assert-LastExit {
+  param ([string]$Step)
+  if ($LASTEXITCODE -ne 0) {
+    throw "$Step failed (exit code $LASTEXITCODE)"
+  }
+}
+
+$ErrorActionPreference = "Stop"
+
+function Assert-LastExit {
+  param ([string]$Step)
+  if ($LASTEXITCODE -ne 0) {
+    throw "$Step failed (exit code $LASTEXITCODE)"
+  }
+}
+
+$ErrorActionPreference = "Stop"
+
+function Assert-LastExit {
+  param ([string]$Step)
+  if ($LASTEXITCODE -ne 0) {
+    throw "$Step failed (exit code $LASTEXITCODE)"
+  }
+}
+
+$ErrorActionPreference = "Stop"
+
+function Assert-LastExit {
+  param ([string]$Step)
+  if ($LASTEXITCODE -ne 0) {
+    throw "$Step failed (exit code $LASTEXITCODE)"
+  }
+}
+
 # Default parameters
 $DEVICE_IP = "192.168.1.35"
 $ADB_PORT = "5555"
@@ -71,9 +107,13 @@ Write-Host ">>> Ensuring remote webroot $WEBROOT exists on phone (pruning stale 
 @'
 /data/local/bin/chroot-debian.sh "mkdir -p /var/www/docs/apps && rm -f /var/www/docs/apps/*.md && chown -R 1000:1000 /var/www/docs"
 '@ | adb -s $TARGET_ADB shell su
+Assert-LastExit "prepare remote webroot"
 
-Write-Host ">>> Syncing documentation overlay to ${SERVER_USER}@${DEVICE_IP}:${WEBROOT}..." -ForegroundColor Cyan
-scp -r "$STAGE/*" "${SERVER_USER}@${DEVICE_IP}:${WEBROOT}/"
-Write-Host ">>> Documentation Portal live at http://${DEVICE_IP}:8080 (or http://oppo-server:8080)" -ForegroundColor Green
-
-Remove-Item -Recurse -Force $STAGE -ErrorAction SilentlyContinue
+try {
+  Write-Host ">>> Syncing documentation overlay to ${SERVER_USER}@${DEVICE_IP}:${WEBROOT}..." -ForegroundColor Cyan
+  scp -r "$STAGE/*" "${SERVER_USER}@${DEVICE_IP}:${WEBROOT}/"
+  Assert-LastExit "scp docs overlay"
+  Write-Host ">>> Documentation Portal live at http://${DEVICE_IP}:8080 (or http://oppo-server:8080)" -ForegroundColor Green
+} finally {
+  Remove-Item -Recurse -Force $STAGE -ErrorAction SilentlyContinue
+}

@@ -70,3 +70,8 @@ powershell -ExecutionPolicy Bypass -File ./workstation/sync_docs.ps1
 * **Wireless ADB:** `adb connect <device-ip>:5555`
 * **Docs Portal:** `http://<device-ip>:8080`
 * **Hosted Public Docs:** `https://grrgrrman.github.io/DroidServer/`
+
+## License
+
+* **Code & scripts:** [MIT License](LICENSE)
+* **Docs & showcase photos (`docs/`):** [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)

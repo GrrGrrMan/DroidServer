@@ -1,3 +1,39 @@
+$ErrorActionPreference = "Stop"
+
+function Assert-LastExit {
+  param ([string]$Step)
+  if ($LASTEXITCODE -ne 0) {
+    throw "$Step failed (exit code $LASTEXITCODE)"
+  }
+}
+
+$ErrorActionPreference = "Stop"
+
+function Assert-LastExit {
+  param ([string]$Step)
+  if ($LASTEXITCODE -ne 0) {
+    throw "$Step failed (exit code $LASTEXITCODE)"
+  }
+}
+
+$ErrorActionPreference = "Stop"
+
+function Assert-LastExit {
+  param ([string]$Step)
+  if ($LASTEXITCODE -ne 0) {
+    throw "$Step failed (exit code $LASTEXITCODE)"
+  }
+}
+
+$ErrorActionPreference = "Stop"
+
+function Assert-LastExit {
+  param ([string]$Step)
+  if ($LASTEXITCODE -ne 0) {
+    throw "$Step failed (exit code $LASTEXITCODE)"
+  }
+}
+
 # Default parameters
 $DEVICE_IP = "192.168.1.35"
 $ADB_PORT = "5555"
@@ -26,7 +62,9 @@ Write-Host ">>> Pushing Container Configuration Files to $TARGET..." -Foreground
 
 # 1. Stage container directory to /data/local/tmp/container_stage
 adb -s $TARGET shell "rm -rf /data/local/tmp/container_stage && mkdir -p /data/local/tmp/container_stage"
+Assert-LastExit "prepare container_stage"
 adb -s $TARGET push container/. /data/local/tmp/container_stage/
+Assert-LastExit "push container files"
 
 # 2. Elevate via root, sanitize CRLF, and copy into /data/local/debian/
 @'
@@ -68,5 +106,6 @@ fi
 rm -rf "$STAGE"
 echo "Container files deployed successfully."
 '@ | adb -s $TARGET shell su
+Assert-LastExit "deploy container files"
 
 Write-Host ">>> Container deployment complete." -ForegroundColor Green

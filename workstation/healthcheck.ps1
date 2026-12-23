@@ -1,5 +1,31 @@
+$ErrorActionPreference = "Stop"
 $OutputEncoding = [System.Text.UTF8Encoding]::new($false)
 [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+
+function Assert-LastExit {
+  param ([string]$Step)
+  if ($LASTEXITCODE -ne 0) {
+    throw "$Step failed (exit code $LASTEXITCODE)"
+  }
+}
+
+$ErrorActionPreference = "Stop"
+
+function Assert-LastExit {
+  param ([string]$Step)
+  if ($LASTEXITCODE -ne 0) {
+    throw "$Step failed (exit code $LASTEXITCODE)"
+  }
+}
+
+$ErrorActionPreference = "Stop"
+
+function Assert-LastExit {
+  param ([string]$Step)
+  if ($LASTEXITCODE -ne 0) {
+    throw "$Step failed (exit code $LASTEXITCODE)"
+  }
+}
 
 # Default parameters
 $DEVICE_IP = "192.168.1.35"
@@ -141,3 +167,4 @@ echo ""
 echo "--- Tailscale Mesh Status ---"
 /data/local/bin/chroot-debian.sh "tailscale status 2>/dev/null | head -n 6 || echo 'tailscale inactive'" 2>/dev/null || echo "tailscale status unavailable"
 '@ | adb -s $TARGET shell su
+Assert-LastExit "healthcheck"

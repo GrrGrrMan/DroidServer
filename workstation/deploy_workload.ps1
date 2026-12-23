@@ -4,6 +4,24 @@ param (
   [string]$Action = "install"
 )
 
+$ErrorActionPreference = "Stop"
+
+function Assert-LastExit {
+  param ([string]$Step)
+  if ($LASTEXITCODE -ne 0) {
+    throw "$Step failed (exit code $LASTEXITCODE)"
+  }
+}
+
+$ErrorActionPreference = "Stop"
+
+function Assert-LastExit {
+  param ([string]$Step)
+  if ($LASTEXITCODE -ne 0) {
+    throw "$Step failed (exit code $LASTEXITCODE)"
+  }
+}
+
 # Default parameters
 $DEVICE_IP = "192.168.1.35"
 $ADB_PORT = "5555"
@@ -32,7 +50,9 @@ Write-Host ">>> Staging Workloads to $TARGET (RAM tmpfs)..." -ForegroundColor Cy
 
 # 1. Clean and stage in /data/local/tmp (writable by adb shell user)
 adb -s $TARGET shell "rm -rf $STAGE && mkdir -p $STAGE"
+Assert-LastExit "prepare workloads stage"
 adb -s $TARGET push workloads/. "$STAGE/"
+Assert-LastExit "push workloads"
 
 # 2. Elevate via root: copy into container /tmp/workloads (RAM tmpfs), sanitize CRLF, and chmod 755
 @'
@@ -47,8 +67,10 @@ find "$CHROOT_TMP" -type f -exec sed -i 's/\r$//' {} + 2>/dev/null
 chmod -R 755 "$CHROOT_TMP"
 echo "Workloads staged successfully to $CHROOT_TMP (RAM tmpfs)."
 '@ | adb -s $TARGET shell su
+Assert-LastExit "stage workloads into tmpfs"
 
 # 3. Execute requested action inside chroot
+try {
 if ($Module -ne "ALL") {
   Write-Host ">>> Executing $Action on module: $Module..." -ForegroundColor Cyan
   $cmd = "MODULE='$Module'`nACTION='$Action'`n" + @'
@@ -62,6 +84,7 @@ if ($Module -ne "ALL") {
   fi
 '@
   $cmd | adb -s $TARGET shell su
+  Assert-LastExit "$Action $Module"
 } else {
   Write-Host ">>> Executing $Action on ALL modules sequentially..." -ForegroundColor Cyan
   $cmd = "ACTION='$Action'`n" + @'
@@ -77,12 +100,14 @@ if ($Module -ne "ALL") {
   done
 '@
   $cmd | adb -s $TARGET shell su
+  Assert-LastExit "$Action ALL modules"
 }
-
-# 4. Clean up volatile staging buffer from RAM tmpfs
-@'
+} finally {
+  # 4. Clean up volatile staging buffer from RAM tmpfs
+  @'
 rm -rf /data/local/debian/tmp/workloads
 echo "RAM staging buffer cleaned up."
 '@ | adb -s $TARGET shell su
+}
 
 Write-Host ">>> Workload deployment finished ($Action -> $Module)." -ForegroundColor Green

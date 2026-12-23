@@ -1,0 +1,43 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check POSIX shell scripts (host/ & container/)
+        run: |
+          find host container -type f -name '*.sh' | sort | while read -r f; do
+            echo "Checking $f"
+            sh -n "$f"
+            shellcheck -S error -s sh "$f"
+          done
+
+      - name: Check Bash workload scripts (workloads/)
+        run: |
+          find workloads -type f -name '*.sh' | sort | while read -r f; do
+            echo "Checking $f"
+            bash -n "$f"
+            shellcheck -S error -s bash "$f"
+          done
+
+      - name: Parse PowerShell scripts (workstation/)
+        shell: pwsh
+        run: |
+          $failed = $false
+          Get-ChildItem workstation -Filter *.ps1 | Sort-Object Name | ForEach-Object {
+            Write-Host "Parsing $($_.FullName)"
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile($_.FullName, [ref]$null, [ref]$errors) | Out-Null
+            if ($errors) {
+              $failed = $true
+              $errors | ForEach-Object { Write-Error "$($_.Extent.File):$($_.Extent.StartLineNumber): $($_.Message)" }
+            }
+          }
+          if ($failed) { exit 1 }
